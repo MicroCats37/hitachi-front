@@ -23,7 +23,8 @@ export const EnvSchema = z
     stunUrl: optionalUrl,
     mapStyleUrl: z
       .string()
-      .url()
+      .trim()
+      .min(1)
       .default('https://tiles.openfreemap.org/styles/dark'),
     mapCenter: z
       .string()
