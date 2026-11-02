@@ -1,0 +1,80 @@
+import { useEffect, useRef, useState } from 'react'
+
+import { EmptyState, StatusBadge } from '@/components'
+import { Button } from '@/components/ui/button'
+import { useWhepCamera } from '@/features/cameras/hooks'
+import { toServiceState, toStateLabel } from '@/features/cameras/utils'
+
+type CameraPlayerProps = {
+  path: string
+  label: string
+}
+
+export function CameraPlayer({ path, label }: CameraPlayerProps) {
+  const { state, detail, stream, retry } = useWhepCamera(path)
+  const videoRef = useRef<HTMLVideoElement>(null)
+  const [requiresPlayGesture, setRequiresPlayGesture] = useState(false)
+
+  useEffect(() => {
+    const video = videoRef.current
+
+    if (!video || !stream) {
+      return
+    }
+
+    video.srcObject = stream
+
+    void video.play().catch(() => setRequiresPlayGesture(true))
+  }, [state, stream])
+
+  const startPlayback = () => {
+    const video = videoRef.current
+
+    if (!video) {
+      return
+    }
+
+    void video
+      .play()
+      .then(() => setRequiresPlayGesture(false))
+      .catch(() => undefined)
+  }
+
+  if (state !== 'live') {
+    return (
+      <EmptyState
+        action={
+          state === 'error' ? (
+            <Button className="min-h-11" size="sm" type="button" onClick={retry}>
+              Retry
+            </Button>
+          ) : undefined
+        }
+        description={detail ?? 'The camera path is not publishing a stream.'}
+        title={toStateLabel(state)}
+      />
+    )
+  }
+
+  return (
+    <div className="space-y-3">
+      <video
+        aria-label={`Live video: ${label}`}
+        autoPlay
+        className="aspect-video w-full rounded-md bg-black"
+        muted
+        playsInline
+        ref={videoRef}
+      />
+      {requiresPlayGesture ? (
+        <Button className="min-h-11" size="sm" type="button" onClick={startPlayback}>
+          Tap to play
+        </Button>
+      ) : null}
+      <div className="flex flex-wrap items-center gap-2">
+        <StatusBadge label={label} state={toServiceState(state)} />
+        <span className="text-xs text-muted-foreground">Live — {label}</span>
+      </div>
+    </div>
+  )
+}

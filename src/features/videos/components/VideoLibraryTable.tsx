@@ -1,0 +1,82 @@
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import type { VideoItem } from '@/features/videos/schemas'
+import {
+  formatDuration,
+  formatFrameRate,
+  formatResolution,
+  formatVideoSize,
+  formatVideoStart,
+} from '@/features/videos/utils'
+
+type VideoLibraryTableProps = {
+  videos: VideoItem[]
+  selectedVideoId: string | null
+  onSelect: (video: VideoItem) => void
+}
+
+export function VideoLibraryTable({
+  videos,
+  selectedVideoId,
+  onSelect,
+}: VideoLibraryTableProps) {
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>Camera</TableHead>
+          <TableHead>Recorded</TableHead>
+          <TableHead>Duration</TableHead>
+          <TableHead>Format</TableHead>
+          <TableHead>Size</TableHead>
+          <TableHead className="text-right">Action</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {videos.map((video) => (
+          <TableRow
+            data-state={video.video_id === selectedVideoId ? 'selected' : undefined}
+            key={video.video_id}
+          >
+            <TableCell>
+              <div className="flex items-center gap-2">
+                <span className="font-medium">{video.camera_id}</span>
+                {video.telemetry_processed ? (
+                  <Badge variant="secondary">TELEMETRY</Badge>
+                ) : null}
+              </div>
+              <p className="max-w-56 truncate text-xs text-muted-foreground">
+                {video.filename ?? video.relative_path ?? '-'}
+              </p>
+            </TableCell>
+            <TableCell className="tabular-nums">{formatVideoStart(video)}</TableCell>
+            <TableCell className="tabular-nums">{formatDuration(video.duration_s)}</TableCell>
+            <TableCell className="tabular-nums">
+              {formatResolution(video.width, video.height)} / {formatFrameRate(video.fps)}
+              {video.codec ? ` / ${video.codec.toUpperCase()}` : ''}
+            </TableCell>
+            <TableCell className="tabular-nums">{formatVideoSize(video.size_bytes)}</TableCell>
+            <TableCell className="text-right">
+              <Button
+                size="sm"
+                type="button"
+                variant={video.video_id === selectedVideoId ? 'default' : 'outline'}
+                onClick={() => onSelect(video)}
+              >
+                {video.video_id === selectedVideoId ? 'Selected' : 'Play'}
+              </Button>
+            </TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </Table>
+  )
+}

@@ -1,0 +1,8 @@
+export { CamerasPage } from './CamerasPage'
+export { DashboardPage } from './DashboardPage'
+export { HistoryPage } from './HistoryPage'
+export { NotFoundPage } from './NotFoundPage'
+export { SettingsPage } from './SettingsPage'
+export { SystemPage } from './SystemPage'
+export { TelemetryPage } from './TelemetryPage'
+export { VideosPage } from './VideosPage'
