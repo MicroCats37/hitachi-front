@@ -8,7 +8,7 @@ const TimestampSchema = z.union([z.string(), z.number()]).transform(String)
  * Tolerant: the recorded fields arrive from InfluxDB and a measurement can
  * miss a column. The values the UI plots are validated; the rest is stripped.
  *
- * Sources: GET http://100.105.57.2:8000/api/v1/history/{measurement}
+ * Sources: GET http://<AGX-LAN-IP>:8000/api/v1/history/{measurement}
  */
 export const VibrationFieldsSchema = z.object({
   accel_z_mean: z.number().nullish(),

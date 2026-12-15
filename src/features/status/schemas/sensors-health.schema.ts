@@ -3,7 +3,7 @@ import { z } from 'zod'
 /**
  * Tolerant: the sensor tree is large and evolves with the hardware. Only the
  * fields the UI renders are modelled; unknown keys are stripped.
- * Source: GET http://100.105.57.2:8000/api/v1/sensors/health
+ * Source: GET http://<AGX-LAN-IP>:8000/api/v1/sensors/health
  */
 export const SensorsHealthResponseSchema = z.object({
   ok: z.boolean().optional(),

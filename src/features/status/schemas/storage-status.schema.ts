@@ -6,7 +6,7 @@ import { z } from 'zod'
  * field is optional because any of them can be missing while the endpoint
  * still answers.
  *
- * Source: GET http://100.105.57.2:8000/api/v1/storage/status
+ * Source: GET http://<AGX-LAN-IP>:8000/api/v1/storage/status
  */
 export const StorageStatusResponseSchema = z.object({
   ok: z.boolean().optional(),

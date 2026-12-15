@@ -5,7 +5,7 @@ import { z } from 'zod'
  * will keep growing. Every field is optional, unknown keys are stripped, and
  * a wrong type for a known field still fails.
  *
- * Source: GET http://100.105.57.2:8000/health
+ * Source: GET http://<AGX-LAN-IP>:8000/health
  */
 export const HealthResponseSchema = z.object({
   ok: z.boolean(),

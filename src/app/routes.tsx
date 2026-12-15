@@ -3,6 +3,7 @@ import type { RouteObject } from 'react-router'
 import { AppLayout } from '@/app/layouts/AppLayout'
 import { RouteError } from '@/app/layouts/RouteError'
 import {
+  ApiPage,
   CamerasPage,
   DashboardPage,
   HistoryPage,
@@ -26,6 +27,7 @@ export const routes: RouteObject[] = [
       { path: 'telemetry', element: <TelemetryPage />, errorElement },
       { path: 'history', element: <HistoryPage />, errorElement },
       { path: 'system', element: <SystemPage />, errorElement },
+      { path: 'api', element: <ApiPage />, errorElement },
       { path: 'settings', element: <SettingsPage />, errorElement },
       { path: '*', element: <NotFoundPage />, errorElement },
     ],

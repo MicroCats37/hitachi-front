@@ -32,12 +32,20 @@ export {
   type CameraMediaTransferRequest,
   type CameraMediaTransferResponse,
 } from './camera-media.schema'
+export {
+  CameraIdentitySchema,
+  CameraPresetMismatchSchema,
+  CameraPresetPayloadSchema,
+  CameraPresetResponseSchema,
+  type CameraPresetPayload,
+  type CameraPresetResponse,
+} from './camera-preset.schema'
 export { CameraStateResponseSchema, type CameraStateResponse } from './camera-state.schema'
 export { StreamStatusResponseSchema, type StreamStatusResponse } from './stream-status.schema'
 export {
   CameraVideoSettingsResponseSchema,
-  CameraVideoSettingsUpdateSchema,
+  CameraVideoSettingsSchema,
+  type CameraVideoSettings,
   type CameraVideoSettingsResponse,
-  type CameraVideoSettingsUpdate,
 } from './video-settings.schema'
 export { MediaErrorSchema, type MediaError } from './whep-error.schema'

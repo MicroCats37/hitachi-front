@@ -10,9 +10,17 @@ import { parseWithSchema } from '@/lib/error-handler'
 import { httpClient } from '@/lib/http-client'
 
 /**
- * The camera catalogue. It is the single source of truth for which cameras
- * exist, which are enabled and what their current state is.
+ * The video mode the camera is in right now. The preview is published at 720p
+ * whatever this says, so this is the mode a **recording** would use.
  */
+export async function fetchCameraVideoSettings(cameraId: string) {
+  const response = await httpClient.get<unknown>(
+    apiUrl(`/api/v1/cameras/${encodeURIComponent(cameraId)}/settings/video`),
+  )
+
+  return parseWithSchema(CameraVideoSettingsResponseSchema, response.data)
+}
+
 export async function fetchCameras() {
   const response = await httpClient.get<unknown>(apiUrl('/api/v1/cameras'))
 
@@ -41,12 +49,4 @@ export async function fetchStreamStatus(cameraId: string) {
   )
 
   return parseWithSchema(StreamStatusResponseSchema, response.data)
-}
-
-export async function fetchCameraVideoSettings(cameraId: string) {
-  const response = await httpClient.get<unknown>(
-    apiUrl(`/api/v1/cameras/${encodeURIComponent(cameraId)}/settings/video`),
-  )
-
-  return parseWithSchema(CameraVideoSettingsResponseSchema, response.data)
 }

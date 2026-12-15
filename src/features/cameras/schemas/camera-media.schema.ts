@@ -72,6 +72,23 @@ export const CameraMediaTransferResponseSchema = z.object({
   filename: z.string().nullable().optional(),
   size_bytes: z.number().nullable().optional(),
   sha256: z.string().nullable().optional(),
+  // The NX reports what the transfer actually did.
+  source: z.string().nullable().optional(),
+  destination: z.string().nullable().optional(),
+  source_sha256: z.string().nullable().optional(),
+  source_size_bytes: z.number().nullable().optional(),
+  duration_s: z.number().nullable().optional(),
+  bytes_per_second: z.number().nullable().optional(),
+  agx: z
+    .object({
+      ok: z.boolean().optional(),
+      camera_id: z.string().optional(),
+      filename: z.string().nullable().optional(),
+      relative_path: z.string().nullable().optional(),
+      path: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
 })
 
 export type CameraMediaItem = z.infer<typeof CameraMediaItemSchema>

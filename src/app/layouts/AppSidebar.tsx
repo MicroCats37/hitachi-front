@@ -86,7 +86,7 @@ export function AppSidebar({ onNavigate }: AppSidebarProps) {
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <nav aria-label="Primary" className="flex-1 overflow-y-auto px-4 py-5">
+      <nav aria-label="Primary" className="flex-1 overflow-y-auto px-4 py-5 [scrollbar-gutter:stable]">
         {navSections.map((section) => (
           <div className="mb-5 last:mb-0" key={section.id}>
             <p className="mb-1.5 pl-9 text-xs text-muted-foreground">{section.label}</p>

@@ -1,4 +1,23 @@
-# React + TypeScript + Vite
+# HITACHI frontend
+
+The operator dashboard of the train system: a React + TypeScript SPA
+built with Vite and served by Nginx.
+
+The production bundle is **same-origin**: the browser resolves nothing
+but the host that served the page, and Nginx proxies the AGX Core, the
+sensor WebSocket and the MediaMTX WHEP sessions.
+
+```bash
+npm ci
+npm run dev      # development server with the same-origin proxy
+npm run build    # typecheck (tsc -b) and production bundle
+npm run lint     # oxlint
+```
+
+The deployment on the AGX (port `3333`, proxy topology, health checks
+and rollback) is documented in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## Development template
 
 This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
 

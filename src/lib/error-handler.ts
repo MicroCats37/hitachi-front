@@ -38,11 +38,20 @@ function httpErrorMessage(status: number, data: unknown): string {
   const detail = readErrorDetail(data)
 
   if (detail) {
+    // FastAPI's generic 500 says nothing the operator can act on.
+    if (status >= 500 && detail.toLowerCase() === 'internal server error') {
+      return `The AGX Core failed while running the command (HTTP ${status})`
+    }
+
     return detail
   }
 
   if (status === 404) {
     return 'Endpoint not available'
+  }
+
+  if (status >= 500) {
+    return `The AGX Core failed while running the command (HTTP ${status})`
   }
 
   return 'The device returned an error'
@@ -65,7 +74,39 @@ function readErrorDetail(data: unknown): string | null {
     return candidate.trim()
   }
 
+  if (candidate && typeof candidate === 'object') {
+    return describeStructuredDetail(candidate as Record<string, unknown>)
+  }
+
   return null
+}
+
+/**
+ * A rejected preset answers with a structured detail: the operator needs the
+ * reason and the compatible options, not a generic sentence.
+ */
+function describeStructuredDetail(detail: Record<string, unknown>): string | null {
+  const reason = typeof detail.reason === 'string' ? detail.reason : null
+  const message = typeof detail.message === 'string' ? detail.message : null
+  const preset = typeof detail.preset === 'string' ? detail.preset : null
+  const setting = typeof detail.setting === 'string' ? detail.setting : null
+  const options = Array.isArray(detail.supported_options)
+    ? detail.supported_options.filter((option): option is string => typeof option === 'string')
+    : []
+
+  if (detail.error === 'preset_rejected') {
+    const head = preset
+      ? `The preset "${preset}" was rejected${setting ? ` for ${setting}` : ''}`
+      : 'The preset was rejected'
+    const because = reason ?? message
+    const alternatives = options.length > 0 ? ` Compatible options: ${options.join(', ')}.` : ''
+
+    return `${head}${because ? `: ${because}` : ''}${alternatives}`
+  }
+
+  const fallback = reason ?? message
+
+  return fallback && fallback.trim().length > 0 ? fallback.trim() : null
 }
 
 export function contractError(error: ZodError): NormalizedError {

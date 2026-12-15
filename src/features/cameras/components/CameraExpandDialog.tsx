@@ -1,5 +1,3 @@
-import { useState } from 'react'
-
 import { PanelCard, StatusBadge } from '@/components'
 import {
   Dialog,
@@ -11,7 +9,6 @@ import {
 import { CameraControlBar } from '@/features/cameras/components/CameraControlBar'
 import { CameraMediaPanel } from '@/features/cameras/components/CameraMediaPanel'
 import { CameraPlayer } from '@/features/cameras/components/CameraPlayer'
-import { CameraSettingsDialog } from '@/features/cameras/components/CameraSettingsDialog'
 import { useCameraControl } from '@/features/cameras/hooks'
 import type { CameraView } from '@/features/cameras/types'
 
@@ -19,6 +16,8 @@ type CameraExpandDialogProps = {
   camera: CameraView
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** The clips already in the AGX catalog, so the panel can mark what is pending. */
+  transferredNames?: Set<string>
 }
 
 function DetailRow({ label, value }: { label: string; value: string | null }) {
@@ -34,13 +33,17 @@ function DetailRow({ label, value }: { label: string; value: string | null }) {
  * The full camera surface: live video, the device facts, the commands and
  * the media that still lives on the camera card.
  */
-export function CameraExpandDialog({ camera, open, onOpenChange }: CameraExpandDialogProps) {
-  const [showSettings, setShowSettings] = useState(false)
+export function CameraExpandDialog({
+  camera,
+  open,
+  onOpenChange,
+  transferredNames,
+}: CameraExpandDialogProps) {
   const control = useCameraControl()
 
   return (
     <Dialog onOpenChange={onOpenChange} open={open}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto [scrollbar-gutter:stable] sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{camera.label}</DialogTitle>
           <DialogDescription>
@@ -54,7 +57,12 @@ export function CameraExpandDialog({ camera, open, onOpenChange }: CameraExpandD
           </div>
 
           {camera.mediaPath && camera.enabled ? (
-            <CameraPlayer label={camera.label} path={camera.mediaPath} />
+            <CameraPlayer
+              active={camera.connected}
+              label={camera.label}
+              path={camera.mediaPath}
+              publishing={camera.streaming}
+            />
           ) : null}
 
           <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-2 text-sm">
@@ -72,19 +80,16 @@ export function CameraExpandDialog({ camera, open, onOpenChange }: CameraExpandD
             <DetailRow label="Notes" value={camera.notes} />
           </dl>
 
-          <CameraControlBar camera={camera} onOpenSettings={() => setShowSettings(true)} />
+          <CameraControlBar camera={camera} />
 
           <PanelCard description="Files still stored on the camera card." title="Camera media">
             <CameraMediaPanel
               camera={camera}
+              transferredNames={transferredNames}
               onStopStream={() => control.stopStream.mutate({ cameraId: camera.id })}
             />
           </PanelCard>
         </div>
-
-        {showSettings ? (
-          <CameraSettingsDialog camera={camera} onOpenChange={setShowSettings} open />
-        ) : null}
       </DialogContent>
     </Dialog>
   )

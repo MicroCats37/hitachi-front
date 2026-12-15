@@ -4,3 +4,4 @@ export {
   useVideoLibrary,
   videoListQueryOptions,
 } from './useVideoLibrary'
+export { useTransferredVideoNames } from './useTransferredVideoNames'

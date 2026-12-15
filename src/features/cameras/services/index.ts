@@ -1,17 +1,21 @@
 export {
+  applyRecording4k120Preset,
+  applyRecordingPreset,
+  applyStreamPreset,
   connectCamera,
   disconnectCamera,
   startCameraRecording,
+  startCameraStreamWithPreset,
+  type StreamStartResult,
   startCameraStream,
   stopCameraRecording,
   stopCameraStream,
-  updateCameraVideoSettings,
 } from './camera-control.service'
 export {
   fetchCameraBattery,
   fetchCameraState,
-  fetchCameras,
   fetchCameraVideoSettings,
+  fetchCameras,
   fetchStreamStatus,
 } from './camera.service'
 export {

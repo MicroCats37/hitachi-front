@@ -1,0 +1,74 @@
+# ============================================================
+# HITACHI frontend - AGX deployment
+# ============================================================
+#
+# The operator reaches the dashboard at:
+#
+#     http://<AGX-LAN-IP>:3333
+#
+# The browser resolves nothing else. Nginx, inside this container,
+# proxies the AGX services that run on the host of the AGX:
+#
+#     browser -> :3333 (this container) -> AGX Core   :8000
+#                                          -> MediaMTX   :8889
+#
+# MediaMTX publishes the WebRTC media on its own ICE ports
+# (:8189 UDP and TCP, host network), so the browser reaches the video
+# directly on the LAN. Nginx only carries the WHEP signalling.
+# ============================================================
+
+services:
+
+  frontend:
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        # The bundle is same-origin. The browser only talks to this
+        # server, so no AGX address is ever baked into the image.
+        VITE_API_PROXY: "true"
+        # The offline map style is served from the container. Set it to
+        # /styles/dark.json and mount the tiles to run with no internet.
+        VITE_MAP_STYLE_URL: "${VITE_MAP_STYLE_URL:-https://tiles.openfreemap.org/styles/dark}"
+        VITE_MEDIA_PATHS: "${VITE_MEDIA_PATHS:-gopro_cam1,gopro_cam2}"
+
+    image: hitachi/frontend:latest
+    container_name: hitachi-frontend
+
+    restart: unless-stopped
+
+    ports:
+      # Published on every interface of the AGX: the operators reach the
+      # dashboard from the LAN.
+      - "0.0.0.0:3333:8080"
+
+    extra_hosts:
+      # The AGX Core and MediaMTX run on the host of the AGX, not in
+      # this stack.
+      - "host.docker.internal:host-gateway"
+
+    volumes:
+      # The offline map tiles are a generated download of about 30k
+      # files: they are mounted read only instead of being baked into
+      # the image. The directory is optional.
+      - "${TILES_DIR:-./public/tiles}:/usr/share/nginx/html/tiles:ro"
+
+    tmpfs:
+      # The runtime is read only, so every writable path is a tmpfs.
+      - /tmp
+      - /var/cache/nginx
+
+    read_only: true
+
+    security_opt:
+      - no-new-privileges:true
+
+    healthcheck:
+      # The liveness of the container. It does not depend on the AGX
+      # services: a stopped upstream must not restart the frontend.
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 5s

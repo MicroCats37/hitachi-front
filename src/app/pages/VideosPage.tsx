@@ -1,14 +1,20 @@
 import { useState } from 'react'
 
+import { CameraMediaTransfer } from '@/app/pages/_components/CameraMediaTransfer'
 import { EmptyState, ErrorState, PageHeader, PanelCard } from '@/components'
+import { Button } from '@/components/ui/button'
 import { useCameraList } from '@/features/cameras/hooks'
 import { VideoFilters, VideoLibraryTable, VideoPlaybackPanel } from '@/features/videos/components'
 import { DEFAULT_VIDEO_LIMIT, useVideoLibrary } from '@/features/videos/hooks'
 import type { VideoItem } from '@/features/videos/schemas'
+import { useElapsed } from '@/shared/utils'
 
 /**
  * The stored footage of the AGX. The clips live on the AGX disk and are
  * served through the Range-enabled stream endpoint.
+ *
+ * The panel below reads the cards of the GoPro themselves, so a clip that is
+ * still on the camera can be pulled into the catalog.
  */
 export function VideosPage() {
   const [cameraId, setCameraId] = useState('')
@@ -17,6 +23,7 @@ export function VideosPage() {
 
   const cameras = useCameraList()
   const library = useVideoLibrary(cameraId, limit)
+  const catalogSeconds = useElapsed(library.isPending)
 
   const videos = library.data?.items ?? []
 
@@ -29,6 +36,17 @@ export function VideosPage() {
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <PanelCard
+          action={
+            <Button
+              disabled={library.isFetching}
+              size="sm"
+              type="button"
+              variant="outline"
+              onClick={() => void library.refetch()}
+            >
+              {library.isFetching ? 'Refreshing...' : 'Refresh'}
+            </Button>
+          }
           description="Filter by camera, then play a clip."
           title="Catalog"
         >
@@ -45,7 +63,13 @@ export function VideosPage() {
             />
 
             {library.isPending ? (
-              <p className="text-sm text-muted-foreground">Reading the catalog...</p>
+              <p className="text-sm text-muted-foreground">
+                Reading the catalog
+                {catalogSeconds > 0 ? ` - ${catalogSeconds} s` : '...'}
+                <span className="block text-xs">
+                  The AGX can stall for a few seconds while the cameras are busy.
+                </span>
+              </p>
             ) : null}
 
             {library.isError ? (
@@ -74,6 +98,15 @@ export function VideosPage() {
 
         <PanelCard description="The selected clip." title="Playback">
           <VideoPlaybackPanel video={selected} />
+        </PanelCard>
+      </div>
+
+      <div className="mt-6">
+        <PanelCard
+          description="The clips that are still on the GoPro cards. Transfer one to bring it into the catalog above."
+          title="Still on the camera"
+        >
+          <CameraMediaTransfer />
         </PanelCard>
       </div>
     </>

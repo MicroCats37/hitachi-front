@@ -36,7 +36,7 @@ export function HistorySeriesTable({ series }: HistorySeriesTableProps) {
         </span>
       </summary>
 
-      <div className="max-h-72 overflow-auto border-t border-border">
+      <div className="max-h-72 overflow-auto border-t border-border [scrollbar-gutter:stable]">
         <Table>
           <caption className="sr-only">
             {series.metric.label} in {series.metric.unit}, sampled from the AGX recording.

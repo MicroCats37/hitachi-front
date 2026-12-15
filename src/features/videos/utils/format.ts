@@ -61,9 +61,14 @@ export function formatFrameRate(fps: number | null | undefined): string {
 
 /**
  * The acquisition time of the clip. The nanosecond timestamp is the
- * correlation key of the whole system, so it is read as a string (S-08).
+ * correlation key of the whole system, so it is read as a string (S-08). A
+ * clip transferred from a GoPro card has no acquisition time at all.
  */
 export function formatVideoStart(video: VideoItem): string {
+  if (!video.start_utc_ns) {
+    return MISSING
+  }
+
   try {
     return utcNsToIso(video.start_utc_ns).replace('T', ' ').slice(0, 19)
   } catch {

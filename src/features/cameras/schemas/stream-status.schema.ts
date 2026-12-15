@@ -4,7 +4,7 @@ import { z } from 'zod'
  * Tolerant: the stream status describes the FFmpeg publisher and the
  * MediaMTX target it feeds.
  *
- * Source: GET http://100.105.57.2:8000/api/v1/cameras/{camera_id}/stream/status
+ * Source: GET http://<AGX-LAN-IP>:8000/api/v1/cameras/{camera_id}/stream/status
  */
 export const StreamStatusResponseSchema = z.object({
   camera_id: z.string().optional(),

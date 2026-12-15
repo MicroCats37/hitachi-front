@@ -14,3 +14,4 @@ export {
 } from './format-units'
 export { parseGnssItems } from './gnss-history'
 export { compareUtcNs, maxUtcNs, midpointNs, subtractNs, utcNsToIso } from './utc-ns'
+export { useElapsed } from './use-elapsed'

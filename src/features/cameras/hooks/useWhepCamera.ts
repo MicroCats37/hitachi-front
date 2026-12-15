@@ -5,7 +5,8 @@ import type { CameraPlaybackState } from '@/features/cameras/types'
 import { classifyWhepResponse } from '@/features/cameras/utils'
 import { startWhepSession } from '@/lib/whep-client'
 
-const NO_STREAM_RETRY_MS = 30_000
+const STARTUP_RETRY_MS = 1_000
+const MAX_STARTUP_RETRIES = 5
 
 export type UseWhepCameraResult = {
   state: CameraPlaybackState
@@ -14,13 +15,28 @@ export type UseWhepCameraResult = {
   retry: () => void
 }
 
-export function useWhepCamera(path: string): UseWhepCameraResult {
+/**
+ * The WHEP session of a camera.
+ *
+ * `active` is false until the camera is connected and MediaMTX is publishing.
+ * That prevents a WHEP session from being opened before a stream exists.
+ */
+export function useWhepCamera(path: string, active = true): UseWhepCameraResult {
   const [state, setState] = useState<CameraPlaybackState>('connecting')
   const [detail, setDetail] = useState<string | null>(null)
   const [stream, setStream] = useState<MediaStream | null>(null)
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
+    if (!active) {
+      setState('idle')
+      setDetail(null)
+      setStream(null)
+      setAttempt(0)
+
+      return
+    }
+
     let retryTimer: number | undefined
     let cancelled = false
 
@@ -47,8 +63,12 @@ export function useWhepCamera(path: string): UseWhepCameraResult {
         }
 
         if (connectionState === 'connection-lost') {
-          setState('error')
-          setDetail(message ?? 'The media connection failed')
+          if (attempt < MAX_STARTUP_RETRIES) {
+            retryTimer = window.setTimeout(() => setAttempt((value) => value + 1), STARTUP_RETRY_MS)
+          } else {
+            setState('error')
+            setDetail(message ?? 'The media connection failed')
+          }
         }
       },
       onRejected: (status, body) => {
@@ -61,8 +81,8 @@ export function useWhepCamera(path: string): UseWhepCameraResult {
         setState(classification.state)
         setDetail(classification.detail)
 
-        if (classification.state === 'no-stream') {
-          retryTimer = window.setTimeout(() => setAttempt((value) => value + 1), NO_STREAM_RETRY_MS)
+        if (classification.state === 'no-stream' && attempt < MAX_STARTUP_RETRIES) {
+          retryTimer = window.setTimeout(() => setAttempt((value) => value + 1), STARTUP_RETRY_MS)
         }
       },
       onFailure: (message) => {
@@ -70,8 +90,12 @@ export function useWhepCamera(path: string): UseWhepCameraResult {
           return
         }
 
-        setState('error')
-        setDetail(message)
+        if (attempt < MAX_STARTUP_RETRIES) {
+          retryTimer = window.setTimeout(() => setAttempt((value) => value + 1), STARTUP_RETRY_MS)
+        } else {
+          setState('error')
+          setDetail(message)
+        }
       },
     })
 
@@ -84,12 +108,12 @@ export function useWhepCamera(path: string): UseWhepCameraResult {
 
       session.close()
     }
-  }, [path, attempt])
+  }, [path, attempt, active])
 
   return {
     state,
     detail,
     stream,
-    retry: () => setAttempt((value) => value + 1),
+    retry: () => setAttempt(0),
   }
 }

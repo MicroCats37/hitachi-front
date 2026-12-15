@@ -4,7 +4,7 @@ import { z } from 'zod'
  * Tolerant: a catalog item is written by the media pipeline and can be
  * missing the telemetry or the probe metadata.
  *
- * Source: GET http://100.105.57.2:8000/api/v1/videos
+ * Source: GET http://<AGX-LAN-IP>:8000/api/v1/videos
  */
 export const VideoItemSchema = z.object({
   video_id: z.string(),
@@ -13,7 +13,21 @@ export const VideoItemSchema = z.object({
   relative_path: z.string().nullable().optional(),
   size_bytes: z.number().nullable().optional(),
   sha256: z.string().nullable().optional(),
-  start_utc_ns: z.union([z.string(), z.number()]).transform(String),
+  /**
+   * Where the clip comes from: `gopro_native` is a recording the GoPro wrote
+   * to its own card, `mediamtx_stream` is a capture of the live preview that
+   * the AGX recorded. They are not the same footage and the operator has to
+   * be able to tell them apart.
+   */
+  source: z.string().nullable().optional(),
+  session_id: z.string().nullable().optional(),
+  // A clip that was transferred from a GoPro card carries no acquisition
+  // time: the AGX never recorded it. That is *no data*, not an error.
+  start_utc_ns: z
+    .union([z.string(), z.number()])
+    .transform(String)
+    .nullable()
+    .optional(),
   end_utc_ns: z
     .union([z.string(), z.number()])
     .transform(String)

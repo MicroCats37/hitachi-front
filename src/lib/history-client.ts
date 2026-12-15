@@ -1,4 +1,4 @@
-import { apiUrl } from '@/config/environment'
+import { apiUrl, env } from '@/config/environment'
 import { parseWithSchema } from '@/lib/error-handler'
 import { httpClient } from '@/lib/http-client'
 import { HistoryResponseSchema, type HistoryResponse } from '@/shared/schemas'
@@ -34,6 +34,9 @@ export async function fetchHistory(
   const search = params.toString()
   const response = await httpClient.get<unknown>(
     apiUrl(`/api/v1/history/${encodeURIComponent(measurement)}${search ? `?${search}` : ''}`),
+    // A wide InfluxDB scan takes several seconds, so the recorded series
+    // carries a longer budget than the regular API calls.
+    { timeout: env.historyTimeoutMs },
   )
 
   return parseWithSchema(HistoryResponseSchema, response.data)

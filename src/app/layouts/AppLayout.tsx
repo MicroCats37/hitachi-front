@@ -6,6 +6,7 @@ import { AppSidebar } from '@/app/layouts/AppSidebar'
 import { Button } from '@/components/ui/button'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { CameraStatusBadges } from '@/features/cameras/components'
+import { PowerMenu } from '@/features/power/components'
 import { ServiceStatusStrip } from '@/features/status/components'
 
 export function AppLayout() {
@@ -56,6 +57,10 @@ export function AppLayout() {
               <ServiceStatusStrip />
               <CameraStatusBadges />
             </div>
+
+            <span aria-hidden="true" className="mx-1 hidden h-6 w-px bg-border lg:block" />
+
+            <PowerMenu />
           </div>
         </header>
 

@@ -1,20 +1,36 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
-import type { CameraActionResponse, CameraVideoSettingsResponse, CameraVideoSettingsUpdate } from '@/features/cameras/schemas'
+import type {
+  CameraActionResponse,
+  CameraPresetPayload,
+} from '@/features/cameras/schemas'
+import type { StreamStartResult } from '@/features/cameras/services'
 import {
+  applyRecording4k120Preset,
+  applyRecordingPreset,
   connectCamera,
   disconnectCamera,
   startCameraRecording,
-  startCameraStream,
+  startCameraStreamWithPreset,
   stopCameraRecording,
   stopCameraStream,
-  updateCameraVideoSettings,
 } from '@/features/cameras/services'
 import type { NormalizedError } from '@/lib/error-handler'
+
+import { videoModeKey } from './useCameraVideoMode'
 
 import { cameraKeys } from './queries'
 
 type CameraCommand = { cameraId: string }
+
+/**
+ * The answer of a command that first applies a profile and then starts the
+ * stream or the recording.
+ */
+export type CameraPresetCommand = {
+  preset: CameraPresetPayload
+  command: CameraActionResponse
+}
 
 /**
  * The camera commands. Each one is a separate mutation so every button owns
@@ -29,55 +45,81 @@ export function useCameraControl() {
   const invalidateCatalogue = () =>
     queryClient.invalidateQueries({ queryKey: cameraKeys.list() })
 
-  const invalidateSettings = (cameraId: string) =>
-    queryClient.invalidateQueries({ queryKey: cameraKeys.videoSettings(cameraId) })
+  // A preset changes the mode of the camera, so the card must not keep
+  // showing the previous one.
+  const invalidateVideoMode = (cameraId: string) =>
+    queryClient.invalidateQueries({ queryKey: videoModeKey(cameraId) })
 
   const connect = useMutation<CameraActionResponse, NormalizedError, CameraCommand>({
     mutationFn: ({ cameraId }) => connectCamera(cameraId),
-    onSuccess: invalidateCatalogue,
+    onSettled: invalidateCatalogue,
   })
 
   const disconnect = useMutation<CameraActionResponse, NormalizedError, CameraCommand>({
     mutationFn: ({ cameraId }) => disconnectCamera(cameraId),
-    onSuccess: invalidateCatalogue,
-  })
-
-  const startStream = useMutation<CameraActionResponse, NormalizedError, CameraCommand>({
-    mutationFn: ({ cameraId }) => startCameraStream(cameraId),
-    onSuccess: invalidateCatalogue,
+    onSettled: invalidateCatalogue,
   })
 
   const stopStream = useMutation<CameraActionResponse, NormalizedError, CameraCommand>({
     mutationFn: ({ cameraId }) => stopCameraStream(cameraId),
-    onSuccess: invalidateCatalogue,
-  })
-
-  const startRecording = useMutation<CameraActionResponse, NormalizedError, CameraCommand>({
-    mutationFn: ({ cameraId }) => startCameraRecording(cameraId),
-    onSuccess: invalidateCatalogue,
+    onSettled: invalidateCatalogue,
   })
 
   const stopRecording = useMutation<CameraActionResponse, NormalizedError, CameraCommand>({
     mutationFn: ({ cameraId }) => stopCameraRecording(cameraId),
-    onSuccess: invalidateCatalogue,
+    onSettled: invalidateCatalogue,
   })
 
-  const saveSettings = useMutation<
-    CameraVideoSettingsResponse,
-    NormalizedError,
-    { cameraId: string; update: CameraVideoSettingsUpdate }
-  >({
-    mutationFn: ({ cameraId, update }) => updateCameraVideoSettings(cameraId, update),
-    onSuccess: (_result, variables) => invalidateSettings(variables.cameraId),
+  /**
+   * The profile and the command that follows it travel together: the
+   * operator presses one button and the camera ends up in the mode it was
+   * asked for, streaming or recording.
+   *
+   * The catalogue is invalidated on settled, not on success: the command
+   * may well have been carried out even when the answer cannot be parsed,
+   * and a stale card would invite the operator to repeat it.
+   */
+  const startStream = useMutation<StreamStartResult, NormalizedError, CameraCommand>({
+    mutationFn: ({ cameraId }) => startCameraStreamWithPreset(cameraId),
+    onSettled: (_result, _error, variables) => {
+      invalidateCatalogue()
+      invalidateVideoMode(variables.cameraId)
+    },
+  })
+
+  const startRecording = useMutation<CameraPresetCommand, NormalizedError, CameraCommand>({
+    mutationFn: async ({ cameraId }) => {
+      const preset = await applyRecordingPreset(cameraId)
+      const command = await startCameraRecording(cameraId)
+
+      return { preset, command }
+    },
+    onSettled: (_result, _error, variables) => {
+      invalidateCatalogue()
+      invalidateVideoMode(variables.cameraId)
+    },
+  })
+
+  const start4kRecording = useMutation<CameraPresetCommand, NormalizedError, CameraCommand>({
+    mutationFn: async ({ cameraId }) => {
+      const preset = await applyRecording4k120Preset(cameraId)
+      const command = await startCameraRecording(cameraId)
+
+      return { preset, command }
+    },
+    onSettled: (_result, _error, variables) => {
+      invalidateCatalogue()
+      invalidateVideoMode(variables.cameraId)
+    },
   })
 
   return {
     connect,
     disconnect,
-    startStream,
     stopStream,
-    startRecording,
     stopRecording,
-    saveSettings,
+    startStream,
+    startRecording,
+    start4kRecording,
   }
 }

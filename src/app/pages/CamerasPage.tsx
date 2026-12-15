@@ -3,6 +3,8 @@ import { useState } from 'react'
 import { EmptyState, ErrorState, PageHeader } from '@/components'
 import { CameraCard, CameraExpandDialog } from '@/features/cameras/components'
 import { useCameraList } from '@/features/cameras/hooks'
+import { PantographPanel } from '@/features/pantograph/components'
+import { useTransferredVideoNames } from '@/features/videos/hooks'
 
 /**
  * The camera control panel. Every card drives one GoPro: live video, the
@@ -10,6 +12,7 @@ import { useCameraList } from '@/features/cameras/hooks'
  */
 export function CamerasPage() {
   const cameras = useCameraList()
+  const transferredNames = useTransferredVideoNames()
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   const rows = cameras.data ?? []
@@ -50,11 +53,34 @@ export function CamerasPage() {
         ))}
       </div>
 
+      {rows.length > 0 ? (
+        <section className="mt-10 space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold">Pantograph</h2>
+            <p className="text-sm text-muted-foreground">
+              Processed preview of the pantograph, computed on the AGX by the
+              Kornia worker. The browser only receives the processed image.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+            {rows.map((camera) => (
+              <PantographPanel
+                key={camera.id}
+                cameraId={camera.id}
+                label={camera.label}
+              />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
       {expanded ? (
         <CameraExpandDialog
           camera={expanded}
           open
           onOpenChange={(open) => (open ? undefined : setExpandedId(null))}
+          transferredNames={transferredNames}
         />
       ) : null}
     </>

@@ -1,3 +1,4 @@
+export { ApiPage } from './ApiPage'
 export { CamerasPage } from './CamerasPage'
 export { DashboardPage } from './DashboardPage'
 export { HistoryPage } from './HistoryPage'

@@ -23,6 +23,23 @@ type VideoLibraryTableProps = {
   onSelect: (video: VideoItem) => void
 }
 
+/**
+ * Where a clip comes from. A recording the GoPro wrote to its own card and a
+ * capture of the live preview are not the same footage, and the operator has
+ * to be able to tell them apart at a glance.
+ */
+export function VideoSourceBadge({ source }: { source: string | null | undefined }) {
+  if (source === 'mediamtx_stream') {
+    return <Badge variant="secondary">STREAM CAPTURE</Badge>
+  }
+
+  if (source === 'gopro_native') {
+    return <Badge variant="outline">GOPRO</Badge>
+  }
+
+  return null
+}
+
 export function VideoLibraryTable({
   videos,
   selectedVideoId,
@@ -49,9 +66,7 @@ export function VideoLibraryTable({
             <TableCell>
               <div className="flex items-center gap-2">
                 <span className="font-medium">{video.camera_id}</span>
-                {video.telemetry_processed ? (
-                  <Badge variant="secondary">TELEMETRY</Badge>
-                ) : null}
+                <VideoSourceBadge source={video.source} />
               </div>
               <p className="max-w-56 truncate text-xs text-muted-foreground">
                 {video.filename ?? video.relative_path ?? '-'}

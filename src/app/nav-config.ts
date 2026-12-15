@@ -5,6 +5,7 @@ import {
   Cog,
   Gauge,
   LayoutDashboard,
+  Terminal,
   Video,
   type LucideIcon,
 } from 'lucide-react'
@@ -81,6 +82,12 @@ export const navSections: readonly NavSection[] = [
         to: '/system',
         icon: Gauge,
         description: 'Health of the AGX, the gateway and the sensor node',
+      },
+      {
+        label: 'API',
+        to: '/api',
+        icon: Terminal,
+        description: 'Every endpoint the AGX publishes, callable from the console',
       },
       {
         label: 'Settings',

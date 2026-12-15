@@ -4,7 +4,7 @@ import { z } from 'zod'
  * Tolerant: the descriptor carries more fields than the UI consumes, and a
  * reserved camera (cam3) reports nulls for everything it does not have yet.
  *
- * Source: GET http://100.105.57.2:8000/api/v1/cameras
+ * Source: GET http://<AGX-LAN-IP>:8000/api/v1/cameras
  */
 export const CameraStreamDescriptorSchema = z.object({
   udp_port: z.number().nullable().optional(),

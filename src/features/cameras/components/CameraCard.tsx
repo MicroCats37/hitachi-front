@@ -1,11 +1,8 @@
-import { useState } from 'react'
-
 import { EmptyState, PanelCard, StatusBadge } from '@/components'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CameraControlBar } from '@/features/cameras/components/CameraControlBar'
 import { CameraPlayer } from '@/features/cameras/components/CameraPlayer'
-import { CameraSettingsDialog } from '@/features/cameras/components/CameraSettingsDialog'
 import type { CameraView } from '@/features/cameras/types'
 
 type CameraCardProps = {
@@ -32,8 +29,6 @@ function BatteryLabel({ camera }: { camera: CameraView }) {
  * device, and the commands the operator can fire.
  */
 export function CameraCard({ camera, onExpand }: CameraCardProps) {
-  const [showSettings, setShowSettings] = useState(false)
-
   return (
     <PanelCard
       action={
@@ -62,7 +57,12 @@ export function CameraCard({ camera, onExpand }: CameraCardProps) {
     >
       <div className="space-y-4">
         {camera.mediaPath && camera.enabled ? (
-          <CameraPlayer label={camera.label} path={camera.mediaPath} />
+          <CameraPlayer
+            active={camera.connected}
+            label={camera.label}
+            path={camera.mediaPath}
+            publishing={camera.streaming}
+          />
         ) : (
           <EmptyState
             description={
@@ -91,11 +91,7 @@ export function CameraCard({ camera, onExpand }: CameraCardProps) {
           <p className="text-xs text-muted-foreground">{camera.notes}</p>
         ) : null}
 
-        <CameraControlBar camera={camera} onOpenSettings={() => setShowSettings(true)} />
-
-        {showSettings ? (
-          <CameraSettingsDialog camera={camera} onOpenChange={setShowSettings} open />
-        ) : null}
+        <CameraControlBar camera={camera} />
       </div>
     </PanelCard>
   )

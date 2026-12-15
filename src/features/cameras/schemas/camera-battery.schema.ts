@@ -9,7 +9,7 @@ import {
  * Tolerant: the battery endpoint mirrors the battery block embedded in the
  * camera descriptor, so both share the same shape.
  *
- * Source: GET http://100.105.57.2:8000/api/v1/cameras/{camera_id}/battery
+ * Source: GET http://<AGX-LAN-IP>:8000/api/v1/cameras/{camera_id}/battery
  */
 export const CameraBatteryResponseSchema = z.object({
   camera_id: z.string().optional(),
