@@ -61,5 +61,15 @@ export function whepUrl(path: string): string {
 }
 
 export function sensorWsUrl(): string {
-  return env.sensorWsUrl ?? `${env.wsBaseUrl}/ws/sensors`
+  if (env.sensorWsUrl) {
+    return env.sensorWsUrl
+  }
+
+  if (env.wsBaseUrl) {
+    return `${env.wsBaseUrl}/ws/sensors`
+  }
+
+  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+
+  return `${protocol}//${window.location.host}/ws/sensors`
 }
