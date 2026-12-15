@@ -44,7 +44,7 @@ operators reach it from the LAN.
 
 The only address that has to be reachable from the browser is the WebRTC
 media, which does **not** go through Nginx: MediaMTX publishes its ICE
-candidates on the LAN (`192.168.18.17`) and listens on the ICE ports
+candidates on the LAN (`<AGX-LAN-IP>`) and listens on the ICE ports
 `:8189` (UDP and TCP). The browser must reach those ports directly.
 
 ---
