@@ -1,4 +1,5 @@
 import * as maplibregl from 'maplibre-gl'
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?worker&url'
 import { useEffect, useRef } from 'react'
 import 'maplibre-gl/dist/maplibre-gl.css'
 
@@ -6,6 +7,8 @@ import { env } from '@/config/environment'
 import type { TrainPose } from '@/shared/types'
 import { positionToGeoJson, trailToGeoJson, trainFootprint } from '@/features/map/utils'
 import { createTrainLayer, type TrainAttitude } from '@/features/map/layers/train-layer'
+
+maplibregl.setWorkerUrl(maplibreWorkerUrl)
 
 const ROUTE_SOURCE = 'route'
 const ROUTE_LAYER = 'route-line'
