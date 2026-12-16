@@ -1,16 +1,16 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 
-import { usePantographControl, usePantographStatus } from '@/features/pantograph/hooks'
+import {
+  usePantographCalibration,
+  usePantographControl,
+  usePantographStatus,
+  useSaveCalibration,
+} from '@/features/pantograph/hooks'
 import {
   calibrationProblems,
-  clearCalibrationDraft,
   defaultCalibration,
-  downloadCalibration,
   formatMillimetres,
   formatNormalized,
-  parseCalibration,
-  readCalibrationDraft,
-  writeCalibrationDraft,
 } from '@/features/pantograph/lib'
 import type { PantographCalibration } from '@/features/pantograph/schemas'
 import { Button } from '@/components/ui/button'
@@ -35,63 +35,54 @@ const ASSUMED_FRAME = { width: 1280, height: 720 }
  * controls of the worker that produces it.
  *
  * The calibration mode draws the search area and the work axis over the
- * real frame, so the operator measures against what the worker sees. The
- * draft lives in the browser; the worker only learns about it through the
- * exported JSON file.
+ * processed frame. Saving it PUTs the ROI + axis to the AGX Core, which
+ * stores it and hands it to the worker on the next start.
  */
 export function PantographPanel({ cameraId, label }: PantographPanelProps) {
   const status = usePantographStatus(cameraId)
   const control = usePantographControl(cameraId)
+  const serverCalibration = usePantographCalibration(cameraId)
+  const save = useSaveCalibration()
 
   const [mode, setMode] = useState<PanelMode>('preview')
-  const [calibration, setCalibration] = useState<PantographCalibration>(
-    () => readCalibrationDraft(cameraId) ?? defaultCalibration(cameraId),
+  const [calibration, setCalibration] = useState<PantographCalibration>(() =>
+    defaultCalibration(cameraId),
   )
+  const [dirty, setDirty] = useState(false)
   const [frameSize, setFrameSize] = useState(ASSUMED_FRAME)
   const [notice, setNotice] = useState<string | null>(null)
 
-  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  // Adopt the saved calibration once it is known, unless the operator is
+  // already editing a draft.
+  useEffect(() => {
+    const server = serverCalibration.data?.calibration
+    if (server && !dirty) {
+      setCalibration(server)
+    }
+  }, [serverCalibration.data, dirty])
 
-  const handleCalibrationChange = useCallback(
-    (next: PantographCalibration) => {
-      setCalibration(next)
-      writeCalibrationDraft(cameraId, next)
-    },
-    [cameraId],
-  )
+  const handleCalibrationChange = useCallback((next: PantographCalibration) => {
+    setCalibration(next)
+    setDirty(true)
+  }, [])
 
-  const handleImport = useCallback(
-    async (event: React.ChangeEvent<HTMLInputElement>) => {
-      const file = event.target.files?.[0]
-      event.target.value = ''
-
-      if (!file) {
-        return
-      }
-
-      const parsed = parseCalibration(await file.text())
-
-      if (!parsed.ok) {
-        setNotice(parsed.error)
-        return
-      }
-
-      const next: PantographCalibration = {
-        ...parsed.calibration,
-        camera_id: cameraId,
-      }
-
-      setCalibration(next)
-      writeCalibrationDraft(cameraId, next)
-      setNotice('Calibration imported. Export it and place it on the AGX.')
-    },
-    [cameraId],
-  )
+  const handleSave = useCallback(() => {
+    save.mutate(
+      { cameraId, calibration },
+      {
+        onSuccess: () => {
+          setDirty(false)
+          setNotice('Calibration saved to the AGX.')
+        },
+        onError: (error) => setNotice(error.message),
+      },
+    )
+  }, [save, cameraId, calibration])
 
   const handleReset = useCallback(() => {
-    clearCalibrationDraft(cameraId)
     setCalibration(defaultCalibration(cameraId))
-    setNotice('Calibration reset to the default draft.')
+    setDirty(true)
+    setNotice('Calibration reset to the default.')
   }, [cameraId])
 
   const notConfigured =
@@ -159,12 +150,13 @@ export function PantographPanel({ cameraId, label }: PantographPanelProps) {
       <div className="space-y-4">
         <PantographPreview
           active={streaming}
+          calibrating={calibrating}
           cameraId={cameraId}
           label={label}
           revision={control.revision}
           onFrameSize={setFrameSize}
           overlay={
-            calibrating && streaming ? (
+            calibrating ? (
               <CalibrationEditor
                 calibration={calibration}
                 frameHeight={frameSize.height}
@@ -181,10 +173,10 @@ export function PantographPanel({ cameraId, label }: PantographPanelProps) {
             frameHeight={frameSize.height}
             frameWidth={frameSize.width}
             problems={problems}
-            streaming={streaming}
-            onExport={() => downloadCalibration(calibration)}
-            onImport={() => fileInputRef.current?.click()}
+            saveError={save.error?.message ?? null}
+            saving={save.isPending}
             onReset={handleReset}
+            onSave={handleSave}
           />
         ) : null}
 
@@ -193,16 +185,8 @@ export function PantographPanel({ cameraId, label }: PantographPanelProps) {
           isPending={control.isPending}
           label={label}
           status={status.data ?? null}
-          onStart={() => control.start.mutate()}
+          onStart={() => control.start.mutate({})}
           onStop={() => control.stop.mutate()}
-        />
-
-        <input
-          ref={fileInputRef}
-          accept="application/json,.json"
-          className="hidden"
-          type="file"
-          onChange={handleImport}
         />
 
         {notice ? <p className="text-xs text-muted-foreground">{notice}</p> : null}
@@ -216,24 +200,25 @@ type CalibrationSummaryProps = {
   frameWidth: number
   frameHeight: number
   problems: string[]
-  streaming: boolean
-  onExport: () => void
-  onImport: () => void
+  saving: boolean
+  saveError: string | null
+  onSave: () => void
   onReset: () => void
 }
 
 /**
  * The numbers of the draft: the search area in normalized units and in
- * pixels, and the length of the work axis in millimetres.
+ * pixels, and the length of the work axis in millimetres. Saving sends the
+ * calibration to the AGX so the worker applies it on the next start.
  */
 function CalibrationSummary({
   calibration,
   frameWidth,
   frameHeight,
   problems,
-  streaming,
-  onExport,
-  onImport,
+  saving,
+  saveError,
+  onSave,
   onReset,
 }: CalibrationSummaryProps) {
   const { roi, work_axis } = calibration
@@ -241,13 +226,15 @@ function CalibrationSummary({
   return (
     <section className="space-y-3 rounded-lg border border-border p-3">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="text-sm font-semibold">Calibration draft</h3>
+        <h3 className="text-sm font-semibold">Calibration</h3>
         <div className="flex flex-wrap items-center gap-2">
-          <Button className="min-h-8" size="sm" onClick={onExport}>
-            Export JSON
-          </Button>
-          <Button className="min-h-8" size="sm" variant="outline" onClick={onImport}>
-            Import JSON
+          <Button
+            className="min-h-8"
+            disabled={saving || problems.length > 0}
+            size="sm"
+            onClick={onSave}
+          >
+            {saving ? 'Saving...' : 'Save to AGX'}
           </Button>
           <Button className="min-h-8" size="sm" variant="ghost" onClick={onReset}>
             Reset
@@ -286,15 +273,11 @@ function CalibrationSummary({
         <p className="text-xs text-destructive">{problems[0]}</p>
       ) : null}
 
-      {!streaming ? (
-        <p className="text-xs text-muted-foreground">
-          Start the worker to draw the calibration over the real frame.
-        </p>
-      ) : null}
+      {saveError ? <p className="text-xs text-destructive">{saveError}</p> : null}
 
       <p className="text-xs text-muted-foreground">
-        The draft stays in this browser. Export the JSON and place it as the
-        calibration file of the camera in the worker configuration.
+        Saving stores the calibration on the AGX. The worker applies it the next
+        time it starts.
       </p>
     </section>
   )

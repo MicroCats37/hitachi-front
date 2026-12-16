@@ -4,7 +4,13 @@ import { CameraMediaTransfer } from '@/app/pages/_components/CameraMediaTransfer
 import { EmptyState, ErrorState, PageHeader, PanelCard } from '@/components'
 import { Button } from '@/components/ui/button'
 import { useCameraList } from '@/features/cameras/hooks'
-import { VideoFilters, VideoLibraryTable, VideoPlaybackPanel } from '@/features/videos/components'
+import { PantographProcessPanel } from '@/features/pantograph/components'
+import {
+  ClipTelemetryPanel,
+  VideoFilters,
+  VideoLibraryTable,
+  VideoPlaybackPanel,
+} from '@/features/videos/components'
 import { DEFAULT_VIDEO_LIMIT, useVideoLibrary } from '@/features/videos/hooks'
 import type { VideoItem } from '@/features/videos/schemas'
 import { useElapsed } from '@/shared/utils'
@@ -96,9 +102,15 @@ export function VideosPage() {
           </div>
         </PanelCard>
 
-        <PanelCard description="The selected clip." title="Playback">
-          <VideoPlaybackPanel video={selected} />
-        </PanelCard>
+        <div className="flex min-w-0 flex-col gap-6">
+          <PanelCard description="The selected clip." title="Playback">
+            <VideoPlaybackPanel video={selected} />
+          </PanelCard>
+
+          {selected ? <ClipTelemetryPanel video={selected} /> : null}
+
+        {selected ? <PantographProcessPanel video={selected} /> : null}
+        </div>
       </div>
 
       <div className="mt-6">

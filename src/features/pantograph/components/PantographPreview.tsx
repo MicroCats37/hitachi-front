@@ -9,6 +9,8 @@ type PantographPreviewProps = {
   label: string
   /** The worker is streaming: there is a feed to open. */
   active: boolean
+  /** Calibration mode: draw over a placeholder when there is no feed yet. */
+  calibrating?: boolean
   /** Bumped on every start/stop so the tag reconnects to the new stream. */
   revision: number
   /** Drawn on top of the processed image (the calibration editor). */
@@ -88,11 +90,27 @@ export function PantographPreview({
   cameraId,
   label,
   active,
+  calibrating = false,
   revision,
   overlay,
   onFrameSize,
 }: PantographPreviewProps) {
   if (!active) {
+    if (calibrating) {
+      return (
+        <div
+          className="relative w-full overflow-hidden rounded-md bg-black"
+          style={{ aspectRatio: '16 / 9' }}
+        >
+          <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-muted-foreground">
+            No processed feed yet. Drawing over a 1280×720 frame — the worker
+            applies this calibration to whatever it processes.
+          </div>
+          {overlay}
+        </div>
+      )
+    }
+
     return (
       <EmptyState
         description="The pantograph worker is stopped for this camera. Start it to see the processed preview."

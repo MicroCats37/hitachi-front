@@ -4,6 +4,7 @@ import { EmptyState, ErrorState, PageHeader } from '@/components'
 import { CameraCard, CameraExpandDialog } from '@/features/cameras/components'
 import { useCameraList } from '@/features/cameras/hooks'
 import { PantographPanel } from '@/features/pantograph/components'
+import { usePantographCameras } from '@/features/pantograph/hooks'
 import { useTransferredVideoNames } from '@/features/videos/hooks'
 
 /**
@@ -13,10 +14,12 @@ import { useTransferredVideoNames } from '@/features/videos/hooks'
 export function CamerasPage() {
   const cameras = useCameraList()
   const transferredNames = useTransferredVideoNames()
+  const pantographCameras = usePantographCameras()
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   const rows = cameras.data ?? []
   const expanded = rows.find((camera) => camera.id === expandedId) ?? null
+  const pantoRows = pantographCameras.data ?? []
 
   return (
     <>
@@ -53,27 +56,45 @@ export function CamerasPage() {
         ))}
       </div>
 
-      {rows.length > 0 ? (
-        <section className="mt-10 space-y-4">
-          <div>
-            <h2 className="text-lg font-semibold">Pantograph</h2>
-            <p className="text-sm text-muted-foreground">
-              Processed preview of the pantograph, computed on the AGX by the
-              Kornia worker. The browser only receives the processed image.
-            </p>
-          </div>
+      <section className="mt-10 space-y-4">
+        <div>
+          <h2 className="text-lg font-semibold">Pantograph</h2>
+          <p className="text-sm text-muted-foreground">
+            Processed preview of the pantograph, computed on the AGX by the
+            Kornia worker. The browser only receives the processed image.
+          </p>
+        </div>
 
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-            {rows.map((camera) => (
-              <PantographPanel
-                key={camera.id}
-                cameraId={camera.id}
-                label={camera.label}
-              />
-            ))}
-          </div>
-        </section>
-      ) : null}
+        {pantographCameras.isPending ? (
+          <p className="text-sm text-muted-foreground">Reading the pantograph catalog...</p>
+        ) : null}
+
+        {pantographCameras.isError ? (
+          <ErrorState
+            description={pantographCameras.error.message}
+            title="The pantograph catalog is unavailable"
+          />
+        ) : null}
+
+        {!pantographCameras.isPending &&
+        !pantographCameras.isError &&
+        pantoRows.length === 0 ? (
+          <EmptyState
+            description="The AGX reported no pantograph cameras."
+            title="NO PANTOGRAPH CAMERAS"
+          />
+        ) : null}
+
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          {pantoRows.map((camera) => (
+            <PantographPanel
+              key={camera.camera_id}
+              cameraId={camera.camera_id}
+              label={camera.camera_id}
+            />
+          ))}
+        </div>
+      </section>
 
       {expanded ? (
         <CameraExpandDialog

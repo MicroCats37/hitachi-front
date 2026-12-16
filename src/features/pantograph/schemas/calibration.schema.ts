@@ -41,7 +41,23 @@ export const PantographCalibrationSchema = z.object({
   created_at: z.string().optional(),
 })
 
+/**
+ * The answer of the calibration endpoints of the AGX Core.
+ *
+ * `calibration` is `null` until the operator has saved one for the camera.
+ *
+ * Source: GET|PUT /api/v1/pantograph/{camera_id}/calibration
+ */
+export const PantographCalibrationResponseSchema = z.object({
+  ok: z.boolean().optional(),
+  camera_id: z.string().optional(),
+  calibration: PantographCalibrationSchema.nullable().optional(),
+})
+
 export type NormalizedPointValue = z.infer<typeof NormalizedPointSchema>
 export type NormalizedRectValue = z.infer<typeof NormalizedRectSchema>
 export type WorkAxisValue = z.infer<typeof WorkAxisSchema>
 export type PantographCalibration = z.infer<typeof PantographCalibrationSchema>
+export type PantographCalibrationResponse = z.infer<
+  typeof PantographCalibrationResponseSchema
+>

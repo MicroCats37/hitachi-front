@@ -53,3 +53,29 @@ export const PantographControlResponseSchema = z.object({
 
 export type PantographStatus = z.infer<typeof PantographStatusSchema>
 export type PantographControlResponse = z.infer<typeof PantographControlResponseSchema>
+
+/**
+ * A camera the pantograph worker may process, from its own catalog. It is
+ * independent of the GoPro connection: the worker catalog lists cam1/cam2/cam3
+ * even when no camera is physically connected.
+ *
+ * Source: GET /api/v1/pantograph/cameras
+ */
+export const PantographCameraSchema = z.object({
+  camera_id: z.string(),
+  rtsp_url: z.string().nullable().optional(),
+  width: z.number().optional(),
+  height: z.number().optional(),
+  fps: z.number().optional(),
+  enabled: z.boolean().optional(),
+  description: z.string().nullable().optional(),
+  calibration_file: z.string().nullable().optional(),
+})
+
+export const PantographCameraListResponseSchema = z.object({
+  ok: z.boolean().optional(),
+  cameras: z.array(PantographCameraSchema).optional(),
+})
+
+export type PantographCamera = z.infer<typeof PantographCameraSchema>
+export type PantographCameraListResponse = z.infer<typeof PantographCameraListResponseSchema>

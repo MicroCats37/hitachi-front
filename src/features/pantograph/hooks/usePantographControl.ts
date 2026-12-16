@@ -27,7 +27,8 @@ export function usePantographControl(cameraId: string | null | undefined) {
   }
 
   const start = useMutation({
-    mutationFn: () => startPantographWorker(cameraId as string),
+    mutationFn: (variables: { sourceFile?: string | null } = {}) =>
+      startPantographWorker(cameraId as string, variables.sourceFile),
     onSuccess: () => {
       setRevision((value) => value + 1)
       invalidate()
