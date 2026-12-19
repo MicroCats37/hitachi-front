@@ -1,6 +1,7 @@
 export { AppErrorBoundary } from './AppErrorBoundary'
 export { ConfirmDialog } from './ConfirmDialog'
 export { EmptyState } from './EmptyState'
+export { ExpandableMedia } from './ExpandableMedia'
 export { ErrorState } from './ErrorState'
 export { PageHeader } from './PageHeader'
 export { PanelCard } from './PanelCard'

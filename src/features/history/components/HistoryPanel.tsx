@@ -16,7 +16,7 @@ import {
   findMetric,
   metricsFor,
 } from '@/features/history/utils'
-import { maxUtcNs, subtractNs, utcNsToIso } from '@/shared/utils'
+import { formatDateTime, maxUtcNs, subtractNs, utcNsToIso } from '@/shared/utils'
 
 import { HistorySeriesTable } from './HistorySeriesTable'
 import { TimeSeriesChart } from './TimeSeriesChart'
@@ -146,7 +146,7 @@ export function HistoryPanel() {
           : range.isError
             ? range.error.message
             : oldestNs && newestNs
-              ? `The recording holds ${stamp(oldestNs)} to ${stamp(newestNs)} UTC, and its newest sample is ${relativeAge(newestNs)}.`
+              ? `The recording holds ${stamp(oldestNs)} to ${stamp(newestNs)} Lima time, and its newest sample is ${relativeAge(newestNs)}.`
               : 'No recorded samples for this measurement.'}
       </p>
 
@@ -173,7 +173,9 @@ export function HistoryPanel() {
 }
 
 function stamp(utcNs: string): string {
-  return utcNsToIso(utcNs).slice(0, 19).replace('T', ' ')
+  const iso = utcNsToIso(utcNs)
+
+  return formatDateTime(iso, iso)
 }
 
 function relativeAge(utcNs: string): string {

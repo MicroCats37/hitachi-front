@@ -1,7 +1,7 @@
 import { useId } from 'react'
 
 import type { ChartSeries } from '@/features/history/types'
-import { utcNsToIso } from '@/shared/utils'
+import { formatDateTime, formatTime, utcNsToIso } from '@/shared/utils'
 
 const VIEW_WIDTH = 760
 const VIEW_HEIGHT = 260
@@ -222,7 +222,7 @@ function median(values: number[]): number {
 function formatClock(utcNs: string): string {
   const iso = utcNsToIso(utcNs)
 
-  return iso.includes('T') ? iso.slice(11, 19) : iso
+  return formatTime(iso, iso)
 }
 
 function formatStamp(utcNs: string | null): string {
@@ -232,5 +232,5 @@ function formatStamp(utcNs: string | null): string {
 
   const iso = utcNsToIso(utcNs)
 
-  return iso.includes('T') ? iso.slice(0, 19).replace('T', ' ') : iso
+  return formatDateTime(iso, iso)
 }

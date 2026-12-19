@@ -7,7 +7,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import type { ChartSeries } from '@/features/history/types'
-import { utcNsToIso } from '@/shared/utils'
+import { formatDateTime, utcNsToIso } from '@/shared/utils'
 
 type HistorySeriesTableProps = {
   series: ChartSeries
@@ -43,7 +43,7 @@ export function HistorySeriesTable({ series }: HistorySeriesTableProps) {
           </caption>
           <TableHeader>
             <TableRow>
-              <TableHead scope="col">Time (UTC)</TableHead>
+              <TableHead scope="col">Time (Lima, UTC-5)</TableHead>
               <TableHead scope="col" className="text-right">
                 {series.metric.label} ({series.metric.unit})
               </TableHead>
@@ -52,9 +52,7 @@ export function HistorySeriesTable({ series }: HistorySeriesTableProps) {
           <TableBody>
             {[...visible].reverse().map((point) => (
               <TableRow key={point.utcNs}>
-                <TableCell className="tabular-nums">
-                  {utcNsToIso(point.utcNs).slice(0, 19).replace('T', ' ')}
-                </TableCell>
+                <TableCell className="tabular-nums">{stamp(point.utcNs)}</TableCell>
                 <TableCell className="text-right tabular-nums">
                   {point.value.toFixed(series.metric.decimals)}
                 </TableCell>
@@ -65,4 +63,11 @@ export function HistorySeriesTable({ series }: HistorySeriesTableProps) {
       </div>
     </details>
   )
+}
+
+/** The instant of a sample, read in the timezone of the plant. */
+function stamp(utcNs: string): string {
+  const iso = utcNsToIso(utcNs)
+
+  return formatDateTime(iso, iso)
 }

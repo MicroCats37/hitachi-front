@@ -1,4 +1,6 @@
-import { EmptyState } from '@/components'
+import { useCallback, useRef } from 'react'
+
+import { EmptyState, ExpandableMedia } from '@/components'
 import { videoStreamUrl } from '@/features/videos/services'
 import type { VideoItem } from '@/features/videos/schemas'
 import { formatDuration, formatFrameRate, formatResolution } from '@/features/videos/utils'
@@ -9,11 +11,57 @@ type VideoPlaybackPanelProps = {
   video: VideoItem | null
 }
 
+/** Where the player was and how it was playing, before it moved. */
+type VideoPosition = {
+  /** The source of the clip, so a position is never applied to another clip. */
+  src: string
+  currentTime: number
+  paused: boolean
+}
+
 /**
  * The player of a stored clip. The endpoint supports HTTP Range, so the
  * native controls seek without downloading the whole file first.
+ *
+ * The player opens in a large window on demand. The tag moves to the window
+ * and back, so the position and the play state are captured before the move
+ * and restored on the tag that replaces it.
  */
 export function VideoPlaybackPanel({ video }: VideoPlaybackPanelProps) {
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const positionRef = useRef<VideoPosition | null>(null)
+
+  const capturePosition = useCallback(() => {
+    const element = videoRef.current
+
+    if (!element) {
+      return
+    }
+
+    positionRef.current = {
+      currentTime: element.currentTime,
+      paused: element.paused,
+      src: element.src,
+    }
+  }, [])
+
+  const restorePosition = useCallback((event: React.SyntheticEvent<HTMLVideoElement>) => {
+    const saved = positionRef.current
+    const element = event.currentTarget
+
+    if (!saved || saved.src !== element.src) {
+      return
+    }
+
+    element.currentTime = saved.currentTime
+
+    if (!saved.paused) {
+      // The browser can refuse to play without a fresh gesture: the clip
+      // stays at the same position and the operator presses play.
+      void element.play().catch(() => undefined)
+    }
+  }, [])
+
   if (!video) {
     return (
       <EmptyState
@@ -28,14 +76,22 @@ export function VideoPlaybackPanel({ video }: VideoPlaybackPanelProps) {
   return (
     <div className="space-y-3">
       {source ? (
-        <video
-          aria-label={`Stored video: ${video.filename ?? video.video_id}`}
-          className="aspect-video w-full rounded-md bg-black"
-          controls
-          playsInline
-          preload="metadata"
-          src={source}
-        />
+        <ExpandableMedia
+          description="A stored clip of the AGX catalog."
+          onBeforeMove={capturePosition}
+          title={video.filename ?? video.video_id}
+        >
+          <video
+            aria-label={`Stored video: ${video.filename ?? video.video_id}`}
+            className="aspect-video w-full rounded-md bg-black"
+            controls
+            playsInline
+            preload="metadata"
+            ref={videoRef}
+            src={source}
+            onLoadedMetadata={restorePosition}
+          />
+        </ExpandableMedia>
       ) : (
         <EmptyState description="The catalog entry has no playback URL." title="NOT PLAYABLE" />
       )}

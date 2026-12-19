@@ -1,16 +1,40 @@
 import { z } from 'zod'
 
 /**
+ * The states the pantograph worker reports.
+ *
+ * `unknown` is not a worker state: it is the sentinel this frontend uses
+ * when the worker answers a state it does not know yet. A contract drift
+ * has to degrade the panel, not unmount it.
+ */
+export const PANTOGRAPH_SOURCE_STATES = [
+  'stopped',
+  'connecting',
+  'streaming',
+  'reconnecting',
+  'error',
+  'unknown',
+] as const
+
+export type PantographSourceState = (typeof PANTOGRAPH_SOURCE_STATES)[number]
+
+/**
  * Tolerant: the status comes from the AGX Core, which proxies the worker.
- * Every field but the camera id can be missing while the worker starts.
+ * Every field can be missing while the worker starts.
+ *
+ * The camera id and the source state tolerate a drift: a missing camera id
+ * is ignored and an unknown state falls back to `unknown`, so a contract
+ * change never leaves the panel empty. `frames_processed` and `last_error`
+ * stay strict: the panel reasons about both of them.
  *
  * Source: GET /api/v1/pantograph/{camera_id}/status
  */
 export const PantographStatusSchema = z.object({
   ok: z.boolean().optional(),
-  camera_id: z.string(),
+  camera_id: z.string().optional(),
   source_state: z
-    .enum(['stopped', 'connecting', 'streaming', 'reconnecting', 'error'])
+    .enum(PANTOGRAPH_SOURCE_STATES)
+    .catch('unknown')
     .default('stopped'),
   processed_fps: z.number().nullable().optional(),
   angle_degrees: z.number().nullable().optional(),

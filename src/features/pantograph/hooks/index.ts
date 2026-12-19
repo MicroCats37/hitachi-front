@@ -1,4 +1,5 @@
 export { pantographKeys } from './queries'
+export { useFeedRevision } from './useFeedRevision'
 export { usePantographCalibration, useSaveCalibration } from './usePantographCalibration'
 export { usePantographCameras } from './usePantographCameras'
 export { usePantographControl } from './usePantographControl'

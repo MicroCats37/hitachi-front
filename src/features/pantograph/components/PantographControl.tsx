@@ -115,7 +115,7 @@ export function PantographControl({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge label={label} state={sourceStateLabel[sourceState] ?? 'unknown'} />
-        <Badge variant="outline">{sourceStateText[sourceState] ?? sourceState}</Badge>
+        <Badge variant="outline">{sourceStateText[sourceState] ?? sourceState.toUpperCase()}</Badge>
         <CentralityReadout status={status} />
         <AngleReadout status={status} />
         {status?.processed_fps ? (

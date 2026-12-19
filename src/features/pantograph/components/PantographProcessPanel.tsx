@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useState } from 'react'
 
-import { PanelCard } from '@/components'
+import { ErrorState, PanelCard } from '@/components'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Label } from '@/components/ui/label'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import {
+  useFeedRevision,
   usePantographCalibration,
   usePantographControl,
   usePantographStatus,
@@ -15,21 +24,36 @@ import {
   formatMillimetres,
   formatNormalized,
 } from '@/features/pantograph/lib'
-import type { PantographCalibration } from '@/features/pantograph/schemas'
+import type {
+  PantographCalibration,
+  PantographSourceState,
+} from '@/features/pantograph/schemas'
 import type { VideoItem } from '@/features/videos/schemas'
 
 import { CalibrationEditor } from './CalibrationEditor'
+import { PantographModeToggle } from './PantographModeToggle'
+import type { PantographMode } from './PantographModeToggle'
 import { PantographPreview } from './PantographPreview'
 
 type PantographProcessPanelProps = {
   video: VideoItem
 }
 
+/**
+ * Where the worker takes the frames from.
+ *
+ * `clip` sends the path of the clip and the worker processes the file.
+ * `rtsp` sends no path at all and the worker opens the live stream of the
+ * camera, exactly like the camera panel does.
+ */
+type SourceMode = 'clip' | 'rtsp'
+
 const ASSUMED_FRAME = { width: 1280, height: 720 }
 
 /**
- * Runs the pantograph worker of a camera over one stored clip, and lets the
- * operator calibrate (ROI + work axis) right on the processed feed.
+ * Runs the pantograph worker of a camera over one stored clip or over the
+ * live stream of the camera, and lets the operator calibrate (ROI + work
+ * axis) right on the processed feed.
  *
  * Everything happens here, so no camera needs to be connected: the clip is
  * the source, and the calibration is drawn over the processed image and
@@ -49,6 +73,8 @@ export function PantographProcessPanel({ video }: PantographProcessPanelProps) {
   const [dirty, setDirty] = useState(false)
   const [frameSize, setFrameSize] = useState(ASSUMED_FRAME)
   const [notice, setNotice] = useState<string | null>(null)
+  const [mode, setMode] = useState<PantographMode>('preview')
+  const [source, setSource] = useState<SourceMode>('clip')
 
   useEffect(() => {
     const server = serverCalibration.data?.calibration
@@ -75,31 +101,73 @@ export function PantographProcessPanel({ video }: PantographProcessPanelProps) {
     )
   }, [save, cameraId, calibration])
 
-  const canProcess = Boolean(cameraId) && Boolean(sourceFile)
-  const streaming = status.data?.source_state === 'streaming'
+  const calibrating = mode === 'calibrate'
+  const live = source === 'rtsp'
+  const canProcess = Boolean(cameraId) && (live || Boolean(sourceFile))
+  const sourceState: PantographSourceState = status.data?.source_state ?? 'stopped'
+  const streaming = sourceState === 'streaming'
   const frames = status.data?.frames_processed ?? null
   const fps = status.data?.processed_fps ?? null
   const problems = calibrationProblems(calibration)
+  const statusError = status.error
+
+  // The zoom of the search area crops the pixels the worker sent, so it
+  // follows the calibration the worker applied: the saved one when there is
+  // one, the draft of the panel otherwise.
+  const roi = serverCalibration.data?.calibration?.roi ?? calibration.roi
+
+  // The tag cannot know that its frame is stale: Chrome freezes the last
+  // frame of a dead stream without firing an error. The polled state can,
+  // so the revision of the feed follows the signature of the status.
+  const pollSignature = `${sourceState}|${status.data?.last_error ?? ''}`
+  const pollRevision = useFeedRevision(pollSignature)
+  const revision = control.revision + pollRevision
 
   return (
     <PanelCard
-      description="Run the pantograph detector of a camera over this clip."
+      action={<PantographModeToggle mode={mode} onModeChange={setMode} />}
+      description="Run the pantograph detector of a camera over this clip or over its live stream."
       title="Pantograph"
     >
       <div className="space-y-3">
         <p className="text-xs text-muted-foreground">
-          Processes this clip with the pantograph worker of {cameraId}. Then
-          draw the search area and the work axis on the processed feed.
+          {live
+            ? `Streams the live source of ${cameraId} through the pantograph worker.`
+            : `Processes this clip with the pantograph worker of ${cameraId}.`}{' '}
+          Switch to Calibrate to draw the search area and the work axis on the
+          processed feed.
         </p>
 
-        <Button
-          disabled={!canProcess || control.isPending}
-          size="sm"
-          type="button"
-          onClick={() => control.start.mutate({ sourceFile })}
-        >
-          {control.isPending ? 'Starting...' : 'Process with the worker'}
-        </Button>
+        <div className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="pantograph-source">Source</Label>
+            <Select
+              onValueChange={(value) => setSource(value === 'rtsp' ? 'rtsp' : 'clip')}
+              value={source}
+            >
+              <SelectTrigger className="w-full min-w-44" id="pantograph-source">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="clip">This clip</SelectItem>
+                <SelectItem value="rtsp">Live RTSP</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <Button
+            disabled={!canProcess || control.isPending}
+            size="sm"
+            type="button"
+            onClick={() => control.start.mutate(live ? {} : { sourceFile })}
+          >
+            {control.isPending
+              ? 'Starting...'
+              : live
+                ? 'Stream live with the worker'
+                : 'Process with the worker'}
+          </Button>
+        </div>
 
         {!canProcess ? (
           <p className="text-xs text-muted-foreground">
@@ -113,10 +181,26 @@ export function PantographProcessPanel({ video }: PantographProcessPanelProps) {
           </p>
         ) : null}
 
+        {status.isError && statusError ? (
+          <div className="space-y-2">
+            <ErrorState
+              description={statusError.message}
+              title="The pantograph worker status is unavailable"
+            />
+            {statusError.kind === 'contract' && statusError.issues.length > 0 ? (
+              <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
+                {statusError.issues.map((issue) => (
+                  <li key={issue}>{issue}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+
         {status.data ? (
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant={streaming ? 'default' : 'outline'}>
-              {(status.data.source_state ?? 'stopped').toUpperCase()}
+              {status.data.source_state.toUpperCase()}
             </Badge>
             {frames !== null && frames > 0 ? (
               <Badge variant="outline">{frames} frames</Badge>
@@ -133,25 +217,29 @@ export function PantographProcessPanel({ video }: PantographProcessPanelProps) {
           </p>
         ) : null}
 
-        {streaming ? (
+        {sourceState !== 'stopped' || calibrating ? (
           <PantographPreview
-            active
+            calibrating={calibrating}
             cameraId={cameraId}
             label={cameraId}
-            revision={control.revision}
+            revision={revision}
+            roi={roi}
+            state={sourceState}
             onFrameSize={setFrameSize}
             overlay={
-              <CalibrationEditor
-                calibration={calibration}
-                frameHeight={frameSize.height}
-                frameWidth={frameSize.width}
-                onChange={handleCalibrationChange}
-              />
+              calibrating ? (
+                <CalibrationEditor
+                  calibration={calibration}
+                  frameHeight={frameSize.height}
+                  frameWidth={frameSize.width}
+                  onChange={handleCalibrationChange}
+                />
+              ) : null
             }
           />
         ) : null}
 
-        {streaming ? (
+        {calibrating ? (
           <div className="space-y-2 rounded-lg border border-border p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="text-sm font-semibold">Calibration</h3>

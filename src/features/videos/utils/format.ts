@@ -1,5 +1,5 @@
 import type { VideoItem } from '@/features/videos/schemas'
-import { utcNsToIso } from '@/shared/utils'
+import { formatDateTime, utcNsToIso } from '@/shared/utils'
 
 const MISSING = '-'
 
@@ -63,6 +63,9 @@ export function formatFrameRate(fps: number | null | undefined): string {
  * The acquisition time of the clip. The nanosecond timestamp is the
  * correlation key of the whole system, so it is read as a string (S-08). A
  * clip transferred from a GoPro card has no acquisition time at all.
+ *
+ * The stamp is kept in UTC and only the reading is converted, so the operator
+ * sees the hour of the plant.
  */
 export function formatVideoStart(video: VideoItem): string {
   if (!video.start_utc_ns) {
@@ -70,7 +73,9 @@ export function formatVideoStart(video: VideoItem): string {
   }
 
   try {
-    return utcNsToIso(video.start_utc_ns).replace('T', ' ').slice(0, 19)
+    const iso = utcNsToIso(video.start_utc_ns)
+
+    return formatDateTime(iso, iso)
   } catch {
     return MISSING
   }

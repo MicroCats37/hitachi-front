@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 import {
+  useFeedRevision,
   usePantographCalibration,
   usePantographControl,
   usePantographStatus,
@@ -18,14 +19,14 @@ import { ErrorState, EmptyState, PanelCard } from '@/components'
 
 import { CalibrationEditor } from './CalibrationEditor'
 import { PantographControl } from './PantographControl'
+import { PantographModeToggle } from './PantographModeToggle'
+import type { PantographMode } from './PantographModeToggle'
 import { PantographPreview } from './PantographPreview'
 
 type PantographPanelProps = {
   cameraId: string
   label: string
 }
-
-type PanelMode = 'preview' | 'calibrate'
 
 /** The frame size assumed while the worker is not streaming yet. */
 const ASSUMED_FRAME = { width: 1280, height: 720 }
@@ -44,7 +45,7 @@ export function PantographPanel({ cameraId, label }: PantographPanelProps) {
   const serverCalibration = usePantographCalibration(cameraId)
   const save = useSaveCalibration()
 
-  const [mode, setMode] = useState<PanelMode>('preview')
+  const [mode, setMode] = useState<PantographMode>('preview')
   const [calibration, setCalibration] = useState<PantographCalibration>(() =>
     defaultCalibration(cameraId),
   )
@@ -88,6 +89,22 @@ export function PantographPanel({ cameraId, label }: PantographPanelProps) {
   const notConfigured =
     status.isError && status.error.kind === 'http' && status.error.status === 404
 
+  const sourceState = status.data?.source_state ?? 'stopped'
+  const calibrating = mode === 'calibrate'
+  const problems = calibrationProblems(calibration)
+
+  // The zoom of the search area crops the pixels the worker sent, so it
+  // follows the calibration the worker applied: the saved one when there is
+  // one, the draft of the panel otherwise.
+  const roi = serverCalibration.data?.calibration?.roi ?? calibration.roi
+
+  // The tag cannot know that its frame is stale: Chrome freezes the last
+  // frame of a dead stream without firing an error. The polled state can,
+  // so the revision of the feed follows the signature of the status.
+  const pollSignature = `${sourceState}|${status.data?.last_error ?? ''}`
+  const pollRevision = useFeedRevision(pollSignature)
+  const revision = control.revision + pollRevision
+
   if (status.isPending) {
     return (
       <PanelCard description={`Processed preview of ${label}`} title="Pantograph">
@@ -118,42 +135,20 @@ export function PantographPanel({ cameraId, label }: PantographPanelProps) {
     )
   }
 
-  const streaming = status.data?.source_state === 'streaming'
-  const calibrating = mode === 'calibrate'
-  const problems = calibrationProblems(calibration)
-
   return (
     <PanelCard
-      action={
-        <div className="flex items-center gap-1 rounded-lg border border-border p-0.5">
-          <Button
-            className="min-h-8"
-            size="sm"
-            variant={calibrating ? 'ghost' : 'secondary'}
-            onClick={() => setMode('preview')}
-          >
-            Preview
-          </Button>
-          <Button
-            className="min-h-8"
-            size="sm"
-            variant={calibrating ? 'secondary' : 'ghost'}
-            onClick={() => setMode('calibrate')}
-          >
-            Calibrate
-          </Button>
-        </div>
-      }
+      action={<PantographModeToggle mode={mode} onModeChange={setMode} />}
       description={`Processed preview of ${label}`}
       title="Pantograph"
     >
       <div className="space-y-4">
         <PantographPreview
-          active={streaming}
           calibrating={calibrating}
           cameraId={cameraId}
           label={label}
-          revision={control.revision}
+          revision={revision}
+          roi={roi}
+          state={sourceState}
           onFrameSize={setFrameSize}
           overlay={
             calibrating ? (

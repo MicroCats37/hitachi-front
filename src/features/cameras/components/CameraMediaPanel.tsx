@@ -10,7 +10,7 @@ import {
 } from '@/features/cameras/hooks'
 import type { CameraView } from '@/features/cameras/types'
 import { cameraClockSkewMs, skewInDays } from '@/features/cameras/utils'
-import { useElapsed } from '@/shared/utils'
+import { formatDateTime, useElapsed } from '@/shared/utils'
 
 type CameraMediaPanelProps = {
   camera: CameraView
@@ -41,19 +41,15 @@ function formatSize(bytes: number | null | undefined): string {
   return `${(bytes / 1024 / 1024 / 1024).toFixed(2)} GB`
 }
 
-/** The camera reports an ISO-8601 instant; the console shows it in UTC. */
+/** The camera reports an ISO-8601 instant; the console shows it in Lima. */
 function formatDate(value: string | null | undefined): string {
   if (!value) {
     return ''
   }
 
-  const parsed = new Date(value)
-
-  if (Number.isNaN(parsed.getTime())) {
-    return value
-  }
-
-  return parsed.toISOString().slice(0, 16).replace('T', ' ')
+  // An instant that cannot be read is shown as it came, so the operator still
+  // sees what the camera answered.
+  return formatDateTime(value, value)
 }
 
 /**
@@ -276,7 +272,7 @@ export function CameraMediaPanel({
                   <p className="truncate text-sm font-medium">{item.name ?? item.path}</p>
                   <p className="truncate text-xs text-muted-foreground">
                     {formatSize(item.size_bytes)}
-                    {item.created_at ? ` - ${formatDate(item.created_at)} UTC` : ''}
+                    {item.created_at ? ` - ${formatDate(item.created_at)} Lima` : ''}
                   </p>
                   <p className="truncate text-xs text-muted-foreground/70">{item.path}</p>
                 </div>
