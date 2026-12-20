@@ -2,17 +2,16 @@ import { useState } from 'react'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { EmptyState, ErrorState, PageHeader, PanelCard } from '@/components'
+import { CameraSourcePanel } from '@/app/pages/_components/CameraSourcePanel'
+import { EmptyState, ErrorState, PageHeader, StatusBadge } from '@/components'
 import { Button } from '@/components/ui/button'
 import { apiUrl } from '@/config/environment'
 import {
-  CameraCard,
   CameraExpandDialog,
+  CameraMetaRow,
   CameraPlayer,
 } from '@/features/cameras/components'
 import { useCameraList } from '@/features/cameras/hooks'
-import { PantographPanel } from '@/features/pantograph/components'
-import { usePantographCameras } from '@/features/pantograph/hooks'
 import { useTransferredVideoNames } from '@/features/videos/hooks'
 import { httpClient } from '@/lib/http-client'
 
@@ -52,14 +51,16 @@ async function stopReCameraStream(sourceId: string): Promise<void> {
 }
 
 /**
- * The camera control panel. Every card drives one GoPro: live video, the
- * device state and the commands. The reCamera is a separate external source
- * re-streamed into MediaMTX, so it gets its own live section.
+ * The camera control panel.
+ *
+ * Every source the AGX knows about gets one card with two columns: the raw
+ * live video with the commands of the source, and the video the pantograph
+ * worker makes of that same stream. The worker is not a section of its own,
+ * because it always belongs to the source it processes.
  */
 export function CamerasPage() {
   const cameras = useCameraList()
   const transferredNames = useTransferredVideoNames()
-  const pantographCameras = usePantographCameras()
   const reCameras = useQuery({
     queryKey: ['recamera'],
     queryFn: fetchReCameras,
@@ -82,15 +83,29 @@ export function CamerasPage() {
     },
   })
 
-  const rows = cameras.data ?? []
-  const expanded = rows.find((camera) => camera.id === expandedId) ?? null
-  const pantoRows = pantographCameras.data ?? []
+  const allCameras = cameras.data ?? []
   const reCamRows = reCameras.data ?? []
+  // A reCamera is also listed in the camera catalogue, but only the reCamera
+  // endpoint knows its MediaMTX path and its publisher commands, so that
+  // card is the one that counts.
+  const reCamIds = new Set(reCamRows.map((recam) => recam.source_id))
+  // A reserved camera publishes no stream, so it has nothing to show.
+  const rows = allCameras.filter(
+    (camera) => camera.enabled && !reCamIds.has(camera.id),
+  )
+  const expanded = allCameras.find((camera) => camera.id === expandedId) ?? null
+  const noSources =
+    rows.length === 0 &&
+    reCamRows.length === 0 &&
+    !cameras.isPending &&
+    !cameras.isError &&
+    !reCameras.isPending &&
+    !reCameras.isError
 
   return (
     <>
       <PageHeader
-        description="Live view and control of every GoPro the AGX knows about, plus the reCamera source."
+        description="Live view of every source the AGX knows about: the raw video next to the video the pantograph worker makes of it."
         title="Cameras"
       />
 
@@ -105,156 +120,152 @@ export function CamerasPage() {
         />
       ) : null}
 
-      {!cameras.isPending && !cameras.isError && rows.length === 0 ? (
-        <EmptyState
-          description="The AGX reported no cameras."
-          title="NO CAMERAS"
+      {reCameras.isPending ? (
+        <p className="text-sm text-muted-foreground">Reading the reCamera sources...</p>
+      ) : null}
+
+      {reCameras.isError ? (
+        <ErrorState
+          description={reCameras.error.message}
+          title="The reCamera sources are unavailable"
         />
       ) : null}
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+      {noSources ? (
+        <EmptyState
+          description="The AGX reported no camera source."
+          title="NO SOURCES"
+        />
+      ) : null}
+
+      <div className="grid grid-cols-1 gap-6">
         {rows.map((camera) => (
-          <CameraCard
+          <CameraSourcePanel
             key={camera.id}
-            camera={camera}
-            onExpand={() => setExpandedId(camera.id)}
-          />
+            action={
+              <div className="flex items-center gap-2">
+                <StatusBadge label={camera.label} state={camera.state} />
+                <Button
+                  aria-label={`Expand ${camera.label}`}
+                  className="min-h-11"
+                  size="sm"
+                  type="button"
+                  variant="outline"
+                  onClick={() => setExpandedId(camera.id)}
+                >
+                  Expand
+                </Button>
+              </div>
+            }
+            cameraId={camera.id}
+            description={
+              camera.model
+                ? `${camera.model}${camera.firmware ? ` - firmware ${camera.firmware}` : ''}`
+                : undefined
+            }
+            label={camera.label}
+            player={
+              camera.mediaPath ? (
+                <CameraPlayer
+                  active={camera.connected}
+                  label={camera.label}
+                  path={camera.mediaPath}
+                  publishing={camera.streaming}
+                />
+              ) : (
+                <EmptyState
+                  description="No MediaMTX path is published for this camera."
+                  title="NO STREAM"
+                />
+              )
+            }
+            sourceHint="Start the camera stream to give the worker something to process."
+            sourceStreaming={camera.streaming}
+            title={camera.label}
+          >
+            <CameraMetaRow camera={camera} />
+          </CameraSourcePanel>
         ))}
-      </div>
 
-      <section className="mt-10 space-y-4">
-        <div>
-          <h2 className="text-lg font-semibold">reCamera</h2>
-          <p className="text-sm text-muted-foreground">
-            The external reCamera source, re-streamed into MediaMTX by the AGX.
-          </p>
-        </div>
+        {reCamRows.map((recam) => {
+          const streaming = recam.state === 'streaming'
+          const starting =
+            startReCamera.isPending &&
+            startReCamera.variables === recam.source_id
+          const stopping =
+            stopReCamera.isPending && stopReCamera.variables === recam.source_id
+          const startError =
+            startReCamera.isError &&
+            startReCamera.variables === recam.source_id
+              ? startReCamera.error.message
+              : null
+          const stopError =
+            stopReCamera.isError &&
+            stopReCamera.variables === recam.source_id
+              ? stopReCamera.error.message
+              : null
 
-        {reCameras.isPending ? (
-          <p className="text-sm text-muted-foreground">Reading the reCamera sources...</p>
-        ) : null}
-
-        {reCameras.isError ? (
-          <ErrorState
-            description={reCameras.error.message}
-            title="The reCamera sources are unavailable"
-          />
-        ) : null}
-
-        {!reCameras.isPending && !reCameras.isError && reCamRows.length === 0 ? (
-          <EmptyState
-            description="The AGX reported no reCamera source."
-            title="NO RECAMERA"
-          />
-        ) : null}
-
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          {reCamRows.map((recam) => {
-            const streaming = recam.state === 'streaming'
-            const starting =
-              startReCamera.isPending &&
-              startReCamera.variables === recam.source_id
-            const stopping =
-              stopReCamera.isPending && stopReCamera.variables === recam.source_id
-            const startError =
-              startReCamera.isError &&
-              startReCamera.variables === recam.source_id
-                ? startReCamera.error.message
-                : null
-            const stopError =
-              stopReCamera.isError &&
-              stopReCamera.variables === recam.source_id
-                ? stopReCamera.error.message
-                : null
-
-            return (
-              <PanelCard
-                key={recam.source_id}
-                description={
-                  recam.last_error
-                    ? `Last error: ${recam.last_error}`
-                    : `State: ${recam.state}`
-                }
-                title={`reCamera - ${recam.source_id}`}
-              >
+          return (
+            <CameraSourcePanel
+              key={recam.source_id}
+              action={
+                <StatusBadge
+                  label={recam.source_id}
+                  state={streaming ? 'online' : 'offline'}
+                />
+              }
+              cameraId={recam.source_id}
+              description={
+                recam.last_error
+                  ? `Last error: ${recam.last_error}`
+                  : `State: ${recam.state}`
+              }
+              label={recam.source_id}
+              player={
                 <CameraPlayer
                   active
                   label={recam.source_id}
                   path={recam.mediamtx_path}
                   publishing={streaming && recam.rtsp_ready}
                 />
+              }
+              sourceControls={
+                <div className="space-y-3">
+                  <div className="flex flex-wrap gap-3">
+                    <Button
+                      disabled={streaming || starting}
+                      onClick={() => startReCamera.mutate(recam.source_id)}
+                    >
+                      {starting ? 'Starting...' : 'Start'}
+                    </Button>
+                    <Button
+                      disabled={!streaming || stopping}
+                      variant="outline"
+                      onClick={() => stopReCamera.mutate(recam.source_id)}
+                    >
+                      {stopping ? 'Stopping...' : 'Stop'}
+                    </Button>
+                  </div>
 
-                <div className="mt-4 flex flex-wrap gap-3">
-                  <Button
-                    disabled={streaming || starting}
-                    onClick={() => startReCamera.mutate(recam.source_id)}
-                  >
-                    {starting ? 'Starting...' : 'Start'}
-                  </Button>
-                  <Button
-                    disabled={!streaming || stopping}
-                    variant="outline"
-                    onClick={() => stopReCamera.mutate(recam.source_id)}
-                  >
-                    {stopping ? 'Stopping...' : 'Stop'}
-                  </Button>
+                  {startError ? (
+                    <p className="text-sm text-destructive" role="alert">
+                      {startError}
+                    </p>
+                  ) : null}
+                  {stopError ? (
+                    <p className="text-sm text-destructive" role="alert">
+                      {stopError}
+                    </p>
+                  ) : null}
                 </div>
-
-                {startError ? (
-                  <p className="text-sm text-destructive" role="alert">
-                    {startError}
-                  </p>
-                ) : null}
-                {stopError ? (
-                  <p className="text-sm text-destructive" role="alert">
-                    {stopError}
-                  </p>
-                ) : null}
-              </PanelCard>
-            )
-          })}
-        </div>
-      </section>
-
-      <section className="mt-10 space-y-4">
-        <div>
-          <h2 className="text-lg font-semibold">Pantograph</h2>
-          <p className="text-sm text-muted-foreground">
-            Processed preview of the pantograph, computed on the AGX by the
-            Kornia worker. The browser only receives the processed image.
-          </p>
-        </div>
-
-        {pantographCameras.isPending ? (
-          <p className="text-sm text-muted-foreground">Reading the pantograph catalog...</p>
-        ) : null}
-
-        {pantographCameras.isError ? (
-          <ErrorState
-            description={pantographCameras.error.message}
-            title="The pantograph catalog is unavailable"
-          />
-        ) : null}
-
-        {!pantographCameras.isPending &&
-        !pantographCameras.isError &&
-        pantoRows.length === 0 ? (
-          <EmptyState
-            description="The AGX reported no pantograph cameras."
-            title="NO PANTOGRAPH CAMERAS"
-          />
-        ) : null}
-
-        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          {pantoRows.map((camera) => (
-            <PantographPanel
-              key={camera.camera_id}
-              cameraId={camera.camera_id}
-              label={camera.camera_id}
+              }
+              sourceHint="Start the reCamera stream to give the worker something to process."
+              sourceStreaming={streaming}
+              title={`reCamera - ${recam.source_id}`}
             />
-          ))}
-        </div>
-      </section>
+          )
+        })}
+      </div>
 
       {expanded ? (
         <CameraExpandDialog

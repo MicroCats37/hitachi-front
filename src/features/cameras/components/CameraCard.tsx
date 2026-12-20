@@ -1,27 +1,13 @@
 import { EmptyState, PanelCard, StatusBadge } from '@/components'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { CameraControlBar } from '@/features/cameras/components/CameraControlBar'
+import { CameraMetaRow } from '@/features/cameras/components/CameraMetaRow'
 import { CameraPlayer } from '@/features/cameras/components/CameraPlayer'
 import type { CameraView } from '@/features/cameras/types'
 
 type CameraCardProps = {
   camera: CameraView
   onExpand?: () => void
-}
-
-function BatteryLabel({ camera }: { camera: CameraView }) {
-  if (camera.batteryPercent === null) {
-    return <span className="text-muted-foreground">Battery -</span>
-  }
-
-  return (
-    <span className="text-muted-foreground">
-      Battery {camera.batteryPercent}%
-      {camera.charging ? ' (charging)' : ''}
-      {camera.overheating ? ' (overheating)' : ''}
-    </span>
-  )
 }
 
 /**
@@ -74,22 +60,7 @@ export function CameraCard({ camera, onExpand }: CameraCardProps) {
           />
         )}
 
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
-          <BatteryLabel camera={camera} />
-          {camera.serial ? (
-            <span className="text-muted-foreground">Serial {camera.serial}</span>
-          ) : null}
-          {camera.ip ? <span className="text-muted-foreground">IP {camera.ip}</span> : null}
-          {camera.recording ? (
-            <Badge variant="destructive">RECORDING</Badge>
-          ) : null}
-          {camera.streaming ? <Badge variant="secondary">STREAMING</Badge> : null}
-          {!camera.nxOnline ? <Badge variant="outline">NX OFFLINE</Badge> : null}
-        </div>
-
-        {camera.notes ? (
-          <p className="text-xs text-muted-foreground">{camera.notes}</p>
-        ) : null}
+        <CameraMetaRow camera={camera} />
 
         <CameraControlBar camera={camera} />
       </div>
