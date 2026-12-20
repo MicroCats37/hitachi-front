@@ -28,13 +28,14 @@ type PowerShutdownDialogProps = {
  * The confirmation of a power command.
  *
  * Two things stand between a stray click and a dead machine: the operator
- * names the machine and types the word the device checks. The device checks
- * that word again, so the console and the device agree on what a
- * confirmation is.
+ * names the machine and confirms the word the device checks. The token is
+ * pre-filled, so the operator only has to read it and press the button; the
+ * device checks that same word again, so the console and the device agree on
+ * what a confirmation is.
  */
 export function PowerShutdownDialog({ target, onOpenChange }: PowerShutdownDialogProps) {
   const command = usePowerCommand()
-  const [token, setToken] = useState('')
+  const [token, setToken] = useState(POWER_CONFIRM_TOKEN)
   const [reason, setReason] = useState('end of operation')
   const [force, setForce] = useState(false)
 
@@ -42,7 +43,7 @@ export function PowerShutdownDialog({ target, onOpenChange }: PowerShutdownDialo
 
   const close = () => {
     onOpenChange(false)
-    setToken('')
+    setToken(POWER_CONFIRM_TOKEN)
     setForce(false)
     command.reset()
   }
@@ -86,7 +87,7 @@ export function PowerShutdownDialog({ target, onOpenChange }: PowerShutdownDialo
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="power-token">Type {POWER_CONFIRM_TOKEN} to confirm</Label>
+            <Label htmlFor="power-token">Confirmation token</Label>
             <Input
               autoComplete="off"
               id="power-token"
@@ -95,7 +96,8 @@ export function PowerShutdownDialog({ target, onOpenChange }: PowerShutdownDialo
               value={token}
             />
             <p className="text-xs text-muted-foreground">
-              The device checks the same word before it acts.
+              The token is pre-filled with {POWER_CONFIRM_TOKEN}. The device checks the same
+              word before it acts.
             </p>
           </div>
 
