@@ -49,6 +49,12 @@ export const navSections: readonly NavSection[] = [
         description: 'Live video and control of the GoPro cameras',
       },
       {
+        label: 'Sources',
+        to: '/sources',
+        icon: LayoutDashboard,
+        description: 'Every video source with its connection and worker state',
+      },
+      {
         label: 'Videos',
         to: '/videos',
         icon: Video,

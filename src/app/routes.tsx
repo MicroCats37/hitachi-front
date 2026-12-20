@@ -9,6 +9,7 @@ import {
   HistoryPage,
   NotFoundPage,
   SettingsPage,
+  SourcesPage,
   SystemPage,
   TelemetryPage,
   TestPage,
@@ -24,6 +25,7 @@ export const routes: RouteObject[] = [
     children: [
       { index: true, element: <DashboardPage />, errorElement },
       { path: 'cameras', element: <CamerasPage />, errorElement },
+      { path: 'sources', element: <SourcesPage />, errorElement },
       { path: 'videos', element: <VideosPage />, errorElement },
       { path: 'telemetry', element: <TelemetryPage />, errorElement },
       { path: 'history', element: <HistoryPage />, errorElement },
