@@ -3,6 +3,7 @@ import {
   ChartLine,
   Camera,
   Cog,
+  FlaskConical,
   Gauge,
   LayoutDashboard,
   Terminal,
@@ -70,6 +71,18 @@ export const navSections: readonly NavSection[] = [
         to: '/history',
         icon: ChartLine,
         description: 'Recorded series with selectable charts',
+      },
+    ],
+  },
+  {
+    id: 'test',
+    label: 'Test',
+    items: [
+      {
+        label: 'RTSP test',
+        to: '/test',
+        icon: FlaskConical,
+        description: 'Validate the pantograph worker over RTSP with a looping stream',
       },
     ],
   },

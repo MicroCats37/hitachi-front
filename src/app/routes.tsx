@@ -11,6 +11,7 @@ import {
   SettingsPage,
   SystemPage,
   TelemetryPage,
+  TestPage,
   VideosPage,
 } from '@/app/pages'
 
@@ -29,6 +30,7 @@ export const routes: RouteObject[] = [
       { path: 'system', element: <SystemPage />, errorElement },
       { path: 'api', element: <ApiPage />, errorElement },
       { path: 'settings', element: <SettingsPage />, errorElement },
+      { path: 'test', element: <TestPage />, errorElement },
       { path: '*', element: <NotFoundPage />, errorElement },
     ],
   },
