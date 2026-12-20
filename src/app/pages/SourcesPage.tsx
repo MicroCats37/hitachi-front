@@ -12,6 +12,10 @@ type Source = {
   streaming: boolean
   worker_active: boolean
   webrtc_url: string | null
+  state?: string | null
+  last_error?: string | null
+  rtsp_ready?: boolean | null
+  pid?: number | null
 }
 
 async function fetchSources(): Promise<Source[]> {
@@ -69,6 +73,7 @@ export function SourcesPage() {
                 <th className="py-2 pr-4">Source</th>
                 <th className="py-2 pr-4">Kind</th>
                 <th className="py-2 pr-4">Connection</th>
+                <th className="py-2 pr-4">Detail</th>
                 <th className="py-2">Worker</th>
               </tr>
             </thead>
@@ -82,6 +87,17 @@ export function SourcesPage() {
                       label={row.connected ? 'Connected' : 'Not connected'}
                       state={row.connected ? 'online' : 'offline'}
                     />
+                  </td>
+                  <td className="py-2 pr-4 text-muted-foreground">
+                    {row.state ? (
+                      <span>
+                        {row.state}
+                        {row.last_error ? ` — ${row.last_error}` : ''}
+                        {row.pid ? ` (pid ${row.pid})` : ''}
+                      </span>
+                    ) : (
+                      '—'
+                    )}
                   </td>
                   <td className="py-2">
                     <StatusBadge
