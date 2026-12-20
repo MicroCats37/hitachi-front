@@ -1,8 +1,9 @@
 import { useState } from 'react'
 
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { EmptyState, ErrorState, PageHeader, PanelCard } from '@/components'
+import { Button } from '@/components/ui/button'
 import { apiUrl } from '@/config/environment'
 import {
   CameraCard,
@@ -31,6 +32,26 @@ async function fetchReCameras(): Promise<ReCamera[]> {
 }
 
 /**
+ * Starts the reCamera publisher.
+ *
+ * The AGX spawns the ffmpeg process and waits for the RTSP source to be
+ * ready, so the call takes longer than a plain status request.
+ */
+async function startReCameraStream(sourceId: string): Promise<void> {
+  await httpClient.post(
+    apiUrl(`/api/v1/recamera/${encodeURIComponent(sourceId)}/start`),
+    undefined,
+    { timeout: 30_000 },
+  )
+}
+
+async function stopReCameraStream(sourceId: string): Promise<void> {
+  await httpClient.post(
+    apiUrl(`/api/v1/recamera/${encodeURIComponent(sourceId)}/stop`),
+  )
+}
+
+/**
  * The camera control panel. Every card drives one GoPro: live video, the
  * device state and the commands. The reCamera is a separate external source
  * re-streamed into MediaMTX, so it gets its own live section.
@@ -44,7 +65,22 @@ export function CamerasPage() {
     queryFn: fetchReCameras,
     refetchInterval: 3000,
   })
+  const queryClient = useQueryClient()
   const [expandedId, setExpandedId] = useState<string | null>(null)
+
+  const startReCamera = useMutation({
+    mutationFn: startReCameraStream,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['recamera'] })
+    },
+  })
+
+  const stopReCamera = useMutation({
+    mutationFn: stopReCameraStream,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['recamera'] })
+    },
+  })
 
   const rows = cameras.data ?? []
   const expanded = rows.find((camera) => camera.id === expandedId) ?? null
@@ -113,24 +149,70 @@ export function CamerasPage() {
         ) : null}
 
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-          {reCamRows.map((recam) => (
-            <PanelCard
-              key={recam.source_id}
-              description={
-                recam.last_error
-                  ? `Last error: ${recam.last_error}`
-                  : `State: ${recam.state}`
-              }
-              title={`reCamera - ${recam.source_id}`}
-            >
-              <CameraPlayer
-                active
-                label={recam.source_id}
-                path={recam.mediamtx_path}
-                publishing={recam.state === 'streaming' && recam.rtsp_ready}
-              />
-            </PanelCard>
-          ))}
+          {reCamRows.map((recam) => {
+            const streaming = recam.state === 'streaming'
+            const starting =
+              startReCamera.isPending &&
+              startReCamera.variables === recam.source_id
+            const stopping =
+              stopReCamera.isPending && stopReCamera.variables === recam.source_id
+            const startError =
+              startReCamera.isError &&
+              startReCamera.variables === recam.source_id
+                ? startReCamera.error.message
+                : null
+            const stopError =
+              stopReCamera.isError &&
+              stopReCamera.variables === recam.source_id
+                ? stopReCamera.error.message
+                : null
+
+            return (
+              <PanelCard
+                key={recam.source_id}
+                description={
+                  recam.last_error
+                    ? `Last error: ${recam.last_error}`
+                    : `State: ${recam.state}`
+                }
+                title={`reCamera - ${recam.source_id}`}
+              >
+                <CameraPlayer
+                  active
+                  label={recam.source_id}
+                  path={recam.mediamtx_path}
+                  publishing={streaming && recam.rtsp_ready}
+                />
+
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <Button
+                    disabled={streaming || starting}
+                    onClick={() => startReCamera.mutate(recam.source_id)}
+                  >
+                    {starting ? 'Starting...' : 'Start'}
+                  </Button>
+                  <Button
+                    disabled={!streaming || stopping}
+                    variant="outline"
+                    onClick={() => stopReCamera.mutate(recam.source_id)}
+                  >
+                    {stopping ? 'Stopping...' : 'Stop'}
+                  </Button>
+                </div>
+
+                {startError ? (
+                  <p className="text-sm text-destructive" role="alert">
+                    {startError}
+                  </p>
+                ) : null}
+                {stopError ? (
+                  <p className="text-sm text-destructive" role="alert">
+                    {stopError}
+                  </p>
+                ) : null}
+              </PanelCard>
+            )
+          })}
         </div>
       </section>
 
