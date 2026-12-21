@@ -191,7 +191,8 @@ export function CameraControlBar({ camera }: CameraControlBarProps) {
               size="sm"
               type="button"
               variant="destructive"
-              onClick={() =>
+              onClick={() => {
+                control.start4kRecording.reset()
                 control.startRecording.mutate(
                   { cameraId: camera.id },
                 {
@@ -201,7 +202,7 @@ export function CameraControlBar({ camera }: CameraControlBarProps) {
                   },
                 },
                 )
-              }
+              }}
             >
               {control.startRecording.isPending ? 'Starting...' : 'Record 2.7K 120'}
             </Button>
@@ -211,7 +212,8 @@ export function CameraControlBar({ camera }: CameraControlBarProps) {
               size="sm"
               type="button"
               variant="destructive"
-              onClick={() =>
+              onClick={() => {
+                control.startRecording.reset()
                 control.start4kRecording.mutate(
                   { cameraId: camera.id },
                 {
@@ -221,7 +223,7 @@ export function CameraControlBar({ camera }: CameraControlBarProps) {
                   },
                 },
                 )
-              }
+              }}
             >
               {control.start4kRecording.isPending ? 'Starting...' : 'Record 4K 120'}
             </Button>
