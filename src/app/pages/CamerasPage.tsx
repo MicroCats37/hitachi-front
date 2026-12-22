@@ -12,6 +12,7 @@ import {
   CameraPlayer,
 } from '@/features/cameras/components'
 import { useCameraList } from '@/features/cameras/hooks'
+import { useCaptureTitle } from '@/features/cameras/useCaptureTitle'
 import { useTransferredVideoNames } from '@/features/videos/hooks'
 import { httpClient } from '@/lib/http-client'
 
@@ -35,11 +36,15 @@ async function fetchReCameras(): Promise<ReCamera[]> {
  *
  * The AGX spawns the ffmpeg process and waits for the RTSP source to be
  * ready, so the call takes longer than a plain status request.
+ *
+ * The title of the topbar travels with the command: the AGX keeps it as the
+ * label of the capture window, and every segment recorded inside that window
+ * inherits it.
  */
-async function startReCameraStream(sourceId: string): Promise<void> {
+async function startReCameraStream(sourceId: string, title?: string): Promise<void> {
   await httpClient.post(
     apiUrl(`/api/v1/recamera/${encodeURIComponent(sourceId)}/start`),
-    undefined,
+    title ? { title } : undefined,
     { timeout: 30_000 },
   )
 }
@@ -61,6 +66,8 @@ async function stopReCameraStream(sourceId: string): Promise<void> {
 export function CamerasPage() {
   const cameras = useCameraList()
   const transferredNames = useTransferredVideoNames()
+  const { title } = useCaptureTitle()
+  const captureTitle = title.trim() || undefined
   const reCameras = useQuery({
     queryKey: ['recamera'],
     queryFn: fetchReCameras,
@@ -70,7 +77,7 @@ export function CamerasPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null)
 
   const startReCamera = useMutation({
-    mutationFn: startReCameraStream,
+    mutationFn: (sourceId: string) => startReCameraStream(sourceId, captureTitle),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['recamera'] })
     },
