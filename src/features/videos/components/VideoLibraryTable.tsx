@@ -49,8 +49,8 @@ export function VideoLibraryTable({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>Camera</TableHead>
-          <TableHead>Recorded</TableHead>
+          <TableHead>Video</TableHead>
+          <TableHead>Recorded (Lima UTC-5)</TableHead>
           <TableHead>Duration</TableHead>
           <TableHead>Format</TableHead>
           <TableHead>Size</TableHead>
@@ -65,11 +65,13 @@ export function VideoLibraryTable({
           >
             <TableCell>
               <div className="flex items-center gap-2">
-                <span className="font-medium">{video.camera_id}</span>
+                <span className="font-medium">
+                  {video.title?.trim() || video.filename || video.relative_path || '-'}
+                </span>
                 <VideoSourceBadge source={video.source} />
               </div>
               <p className="max-w-56 truncate text-xs text-muted-foreground">
-                {video.filename ?? video.relative_path ?? '-'}
+                {video.title ? `${video.camera_id} · ${video.filename ?? video.relative_path ?? '-'}` : video.camera_id}
               </p>
             </TableCell>
             <TableCell className="tabular-nums">{formatVideoStart(video)}</TableCell>

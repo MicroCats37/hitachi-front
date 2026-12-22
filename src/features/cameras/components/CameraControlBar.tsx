@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { useCaptureTitle } from '@/features/cameras/useCaptureTitle'
 import { useCameraControl, useCameraVideoMode } from '@/features/cameras/hooks'
 import type { CameraPresetResponse } from '@/features/cameras/schemas'
 import type { CameraView } from '@/features/cameras/types'
@@ -50,6 +51,7 @@ function describeSettings(preset: CameraPresetResponse): string | null {
  */
 export function CameraControlBar({ camera }: CameraControlBarProps) {
   const control = useCameraControl()
+  const { title } = useCaptureTitle()
   const [applied, setApplied] = useState<CameraPresetResponse | null>(null)
   const [presetWarning, setPresetWarning] = useState<string | null>(null)
   const [recordingNotice, setRecordingNotice] = useState<string | null>(null)
@@ -94,6 +96,7 @@ export function CameraControlBar({ camera }: CameraControlBarProps) {
         .filter(Boolean)
         .join(' · ')
     : null
+  const captureTitle = title.trim() || undefined
 
   /**
    * A command that was sent can be carried out even when its answer cannot
@@ -150,7 +153,7 @@ export function CameraControlBar({ camera }: CameraControlBarProps) {
             variant="outline"
             onClick={() =>
               control.startStream.mutate(
-                { cameraId: camera.id },
+                { cameraId: camera.id, title: captureTitle },
                 {
                   onSuccess: (result) => {
                     setApplied(result.preset)
@@ -194,7 +197,7 @@ export function CameraControlBar({ camera }: CameraControlBarProps) {
               onClick={() => {
                 control.start4kRecording.reset()
                 control.startRecording.mutate(
-                  { cameraId: camera.id },
+                  { cameraId: camera.id, title: captureTitle },
                 {
                   onSuccess: (result) => {
                     setApplied(result.preset)
@@ -215,7 +218,7 @@ export function CameraControlBar({ camera }: CameraControlBarProps) {
               onClick={() => {
                 control.startRecording.reset()
                 control.start4kRecording.mutate(
-                  { cameraId: camera.id },
+                  { cameraId: camera.id, title: captureTitle },
                 {
                   onSuccess: (result) => {
                     setApplied(result.preset)

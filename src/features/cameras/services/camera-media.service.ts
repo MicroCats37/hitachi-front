@@ -54,8 +54,11 @@ export async function fetchCameraMediaInfo(cameraId: string, path: string) {
  * Streams a file from the camera to the AGX. The NX relays the chunks and
  * never stores a copy, so the call lasts as long as the file takes.
  */
-export async function transferCameraMedia(cameraId: string, path: string) {
-  const payload = CameraMediaTransferRequestSchema.parse({ path })
+export async function transferCameraMedia(cameraId: string, path: string, createdAt?: string | null) {
+  const payload = CameraMediaTransferRequestSchema.parse({
+    path,
+    ...(createdAt ? { created_at: createdAt } : {}),
+  })
 
   const response = await httpClient.post<unknown>(
     apiUrl(`/api/v1/cameras/${encodeURIComponent(cameraId)}/media/transfer`),

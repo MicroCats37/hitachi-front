@@ -70,6 +70,7 @@ export function CameraMediaPanel({
 }: CameraMediaPanelProps) {
   const [requested, setRequested] = useState(false)
   const [pendingPath, setPendingPath] = useState<string | null>(null)
+  const [pendingCreatedAt, setPendingCreatedAt] = useState<string | null>(null)
   const [transferredName, setTransferredName] = useState<string | null>(null)
 
   // The camera catalogue reports a cached `connected` flag that drifts once
@@ -118,8 +119,9 @@ export function CameraMediaPanel({
     }
 
     setTransferredName(pendingPath.split('/').pop() ?? pendingPath)
-    transfer.mutate({ cameraId: camera.id, path: pendingPath })
+    transfer.mutate({ cameraId: camera.id, path: pendingPath, createdAt: pendingCreatedAt })
     setPendingPath(null)
+    setPendingCreatedAt(null)
   }
 
   const transferLatest = async () => {
@@ -127,6 +129,7 @@ export function CameraMediaPanel({
 
     if (response.item?.path) {
       setPendingPath(response.item.path)
+      setPendingCreatedAt(response.item.created_at ?? null)
     }
   }
 
@@ -293,7 +296,10 @@ export function CameraMediaPanel({
                     size="sm"
                     type="button"
                     variant="outline"
-                    onClick={() => setPendingPath(item.path)}
+                    onClick={() => {
+                      setPendingPath(item.path)
+                      setPendingCreatedAt(item.created_at ?? null)
+                    }}
                   >
                     Transfer
                   </Button>
@@ -331,7 +337,12 @@ export function CameraMediaPanel({
         open={pendingPath !== null}
         title="Transfer media?"
         onConfirm={confirmTransfer}
-        onOpenChange={(open) => (open ? undefined : setPendingPath(null))}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingPath(null)
+            setPendingCreatedAt(null)
+          }
+        }}
       />
     </div>
   )

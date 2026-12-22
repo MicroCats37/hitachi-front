@@ -4,15 +4,28 @@ import { Menu } from 'lucide-react'
 
 import { AppSidebar } from '@/app/layouts/AppSidebar'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { CaptureTitleProvider } from '@/features/cameras/CaptureTitleProvider'
+import { useCaptureTitle } from '@/features/cameras/useCaptureTitle'
 import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { CameraStatusBadges } from '@/features/cameras/components'
 import { PowerMenu } from '@/features/power/components'
 import { ServiceStatusStrip } from '@/features/status/components'
 
 export function AppLayout() {
+  return (
+    <CaptureTitleProvider>
+      <AppLayoutContent />
+    </CaptureTitleProvider>
+  )
+}
+
+function AppLayoutContent() {
   const location = useLocation()
   const mainRef = useRef<HTMLElement>(null)
   const [navOpen, setNavOpen] = useState(false)
+  const { title, setTitle } = useCaptureTitle()
 
   useEffect(() => {
     mainRef.current?.querySelector<HTMLElement>('h1')?.focus()
@@ -52,6 +65,19 @@ export function AppLayout() {
             >
               <Menu aria-hidden="true" />
             </Button>
+
+            <div className="mr-auto w-full max-w-xs">
+              <Label className="sr-only" htmlFor="capture-title">
+                Video title
+              </Label>
+              <Input
+                id="capture-title"
+                maxLength={200}
+                placeholder="Video title (optional)"
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+              />
+            </div>
 
             <div aria-live="polite" className="flex flex-wrap items-center justify-end gap-2">
               <ServiceStatusStrip />

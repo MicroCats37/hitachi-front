@@ -21,7 +21,7 @@ import { videoModeKey } from './useCameraVideoMode'
 
 import { cameraKeys } from './queries'
 
-type CameraCommand = { cameraId: string }
+type CameraCommand = { cameraId: string; title?: string }
 
 /**
  * The answer of a command that first applies a profile and then starts the
@@ -80,7 +80,7 @@ export function useCameraControl() {
    * and a stale card would invite the operator to repeat it.
    */
   const startStream = useMutation<StreamStartResult, NormalizedError, CameraCommand>({
-    mutationFn: ({ cameraId }) => startCameraStreamWithPreset(cameraId),
+    mutationFn: ({ cameraId, title }) => startCameraStreamWithPreset(cameraId, title),
     onSettled: (_result, _error, variables) => {
       invalidateCatalogue()
       invalidateVideoMode(variables.cameraId)
@@ -88,9 +88,9 @@ export function useCameraControl() {
   })
 
   const startRecording = useMutation<CameraPresetCommand, NormalizedError, CameraCommand>({
-    mutationFn: async ({ cameraId }) => {
+    mutationFn: async ({ cameraId, title }) => {
       const preset = await applyRecordingPreset(cameraId)
-      const command = await startCameraRecording(cameraId)
+      const command = await startCameraRecording(cameraId, title)
 
       return { preset, command }
     },
@@ -101,9 +101,9 @@ export function useCameraControl() {
   })
 
   const start4kRecording = useMutation<CameraPresetCommand, NormalizedError, CameraCommand>({
-    mutationFn: async ({ cameraId }) => {
+    mutationFn: async ({ cameraId, title }) => {
       const preset = await applyRecording4k120Preset(cameraId)
-      const command = await startCameraRecording(cameraId)
+      const command = await startCameraRecording(cameraId, title)
 
       return { preset, command }
     },

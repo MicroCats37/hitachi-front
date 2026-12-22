@@ -9,6 +9,7 @@ import { z } from 'zod'
 export const VideoItemSchema = z.object({
   video_id: z.string(),
   camera_id: z.string(),
+  title: z.string().nullable().optional(),
   filename: z.string().nullable().optional(),
   relative_path: z.string().nullable().optional(),
   size_bytes: z.number().nullable().optional(),

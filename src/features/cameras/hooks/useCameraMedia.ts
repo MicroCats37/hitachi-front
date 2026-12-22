@@ -50,9 +50,9 @@ export function useCameraMediaTransfer() {
   return useMutation<
     CameraMediaTransferResponse,
     NormalizedError,
-    { cameraId: string; path: string }
+    { cameraId: string; path: string; createdAt?: string | null }
   >({
-    mutationFn: ({ cameraId, path }) => transferCameraMedia(cameraId, path),
+    mutationFn: ({ cameraId, path, createdAt }) => transferCameraMedia(cameraId, path, createdAt),
     onSettled: (_result, _error, variables) => {
       if (!variables) {
         return

@@ -60,6 +60,7 @@ export const CameraMediaInfoResponseSchema = z.object({
 export const CameraMediaTransferRequestSchema = z
   .object({
     path: z.string().min(1),
+    created_at: z.string().optional(),
   })
   .strict()
 

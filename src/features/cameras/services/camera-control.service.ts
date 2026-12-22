@@ -24,10 +24,10 @@ export type StreamStartResult = {
  * every one of them writes to the GoPro over USB, which takes more seconds
  * than the regular API budget.
  */
-async function postCameraAction(cameraId: string, action: string) {
+async function postCameraAction(cameraId: string, action: string, title?: string) {
   const response = await httpClient.post<unknown>(
     apiUrl(`/api/v1/cameras/${encodeURIComponent(cameraId)}/${action}`),
-    undefined,
+    title ? { title } : undefined,
     { timeout: env.cameraCommandTimeoutMs },
   )
 
@@ -46,10 +46,10 @@ async function postCameraAction(cameraId: string, action: string) {
  * return the profile at the root, while `presets/stream` returns the action it
  * performed and nests the profile under `preset`. Both are normalized here.
  */
-async function postCameraPreset(cameraId: string, preset: string) {
+async function postCameraPreset(cameraId: string, preset: string, title?: string) {
   const response = await httpClient.post<unknown>(
     apiUrl(`/api/v1/cameras/${encodeURIComponent(cameraId)}/presets/${preset}`),
-    undefined,
+    title ? { title } : undefined,
     { timeout: env.cameraCommandTimeoutMs },
   )
 
@@ -91,13 +91,14 @@ function toPresetPayload(parsed: CameraPresetResponse): CameraPresetPayload {
  */
 export async function startCameraStreamWithPreset(
   cameraId: string,
+  title?: string,
 ): Promise<StreamStartResult> {
   let preset: CameraPresetPayload | null = null
   let presetError: string | null = null
   let command: CameraActionResponse
 
   try {
-    const result = await postCameraPreset(cameraId, 'stream')
+    const result = await postCameraPreset(cameraId, 'stream', title)
 
     preset = result.preset
     command = result.command
@@ -106,7 +107,7 @@ export async function startCameraStreamWithPreset(
       error instanceof Error
         ? error.message
         : 'The camera did not accept the video profile.'
-    command = await startCameraStream(cameraId)
+    command = await startCameraStream(cameraId, title)
   }
 
   return { preset, presetError, command }
@@ -131,16 +132,16 @@ export function disconnectCamera(cameraId: string) {
  * recording mode of the camera to 1080p/30 for the next take and restart the
  * USB gadget, which drops the preview it was meant to prepare.
  */
-export function startCameraStream(cameraId: string) {
-  return postCameraAction(cameraId, 'stream/start')
+export function startCameraStream(cameraId: string, title?: string) {
+  return postCameraAction(cameraId, 'stream/start', title)
 }
 
 export function stopCameraStream(cameraId: string) {
   return postCameraAction(cameraId, 'stream/stop')
 }
 
-export function startCameraRecording(cameraId: string) {
-  return postCameraAction(cameraId, 'record/start')
+export function startCameraRecording(cameraId: string, title?: string) {
+  return postCameraAction(cameraId, 'record/start', title)
 }
 
 export function stopCameraRecording(cameraId: string) {
