@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useState } from 'react'
 
 import { PageHeader, PanelCard } from '@/components'
 import { Button } from '@/components/ui/button'
@@ -17,7 +18,12 @@ const TEST_PATH = 'gopro_test_cam1'
 /** The worker camera that consumes it over RTSP. */
 const TEST_CAMERA = 'test_cam1'
 
-type TestStreamStatus = { running: boolean; path: string; rtsp_url: string }
+type TestStreamStatus = {
+  running: boolean
+  path: string
+  rtsp_url: string
+  clip?: string | null
+}
 
 async function fetchTestStream(): Promise<TestStreamStatus> {
   const response = await httpClient.get<unknown>(
@@ -27,8 +33,20 @@ async function fetchTestStream(): Promise<TestStreamStatus> {
   return response.data as TestStreamStatus
 }
 
-async function startTestStream(): Promise<void> {
-  await httpClient.post(apiUrl('/api/v1/pantograph/test-stream/start'))
+async function fetchTestClips(): Promise<string[]> {
+  const response = await httpClient.get<unknown>(
+    apiUrl('/api/v1/pantograph/test-stream/clips'),
+  )
+  const data = response.data as { clips?: string[] }
+
+  return data.clips ?? []
+}
+
+async function startTestStream(clip?: string | null): Promise<void> {
+  await httpClient.post(
+    apiUrl('/api/v1/pantograph/test-stream/start'),
+    clip ? { clip } : undefined,
+  )
 }
 
 async function stopTestStream(): Promise<void> {
@@ -40,20 +58,28 @@ async function stopTestStream(): Promise<void> {
  *
  * "Activate flow" publishes a looping test stream to a dedicated MediaMTX
  * path and starts the worker against it over RTSP. "Stop flow" stops both.
- * The raw source and the processed output are shown side by side, so the
- * operator sees the input and what the worker makes of it.
+ * The clip is chosen from the test-clip directory of the AGX and is always
+ * published at 1280x720, whatever the resolution of the file on disk.
  */
 export function TestPage() {
   const queryClient = useQueryClient()
+  const [selected, setSelected] = useState('')
 
   const stream = useQuery({
     queryKey: ['test-stream'],
     queryFn: fetchTestStream,
     refetchInterval: 2000,
   })
+  const clips = useQuery({
+    queryKey: ['test-clips'],
+    queryFn: fetchTestClips,
+  })
   const status = usePantographStatus(TEST_CAMERA)
   const state = status.data?.source_state ?? 'stopped'
   const revision = useFeedRevision(`${state}|${status.data?.last_error ?? ''}`)
+
+  const options = clips.data ?? []
+  const current = selected || stream.data?.clip || options[0] || ''
 
   const refresh = () => {
     void queryClient.invalidateQueries({ queryKey: ['test-stream'] })
@@ -62,7 +88,7 @@ export function TestPage() {
 
   const activate = useMutation({
     mutationFn: async () => {
-      await startTestStream()
+      await startTestStream(current || null)
       await startPantographWorker(TEST_CAMERA)
     },
     onSuccess: refresh,
@@ -85,7 +111,7 @@ export function TestPage() {
         title="RTSP test"
       />
 
-      <div className="mb-4 flex flex-wrap gap-3">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
         <Button
           disabled={running || activate.isPending}
           onClick={() => activate.mutate()}
@@ -94,13 +120,37 @@ export function TestPage() {
         </Button>
         <Button
           disabled={!running || stop.isPending}
-          variant="outline"
           onClick={() => stop.mutate()}
+          variant="outline"
         >
           {stop.isPending ? 'Stopping...' : 'Stop flow'}
         </Button>
+
+        <label className="flex items-center gap-2 text-sm">
+          <span className="text-muted-foreground">Clip</span>
+          <select
+            className="rounded-md border border-border bg-background px-2 py-1 text-sm"
+            disabled={running || clips.isPending}
+            onChange={(event) => setSelected(event.target.value)}
+            value={current}
+          >
+            {options.length === 0 ? (
+              <option value="">Sin clips (fuente sintética)</option>
+            ) : null}
+            {options.map((name) => (
+              <option key={name} value={name}>
+                {name}
+              </option>
+            ))}
+          </select>
+        </label>
       </div>
 
+      {clips.isError ? (
+        <p className="mb-4 text-sm text-destructive" role="alert">
+          {clips.error.message}
+        </p>
+      ) : null}
       {activate.isError ? (
         <p className="mb-4 text-sm text-destructive" role="alert">
           {activate.error.message}
